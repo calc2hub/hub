@@ -10,7 +10,7 @@ const draw = top => {
   if ($('gbtn')) google_();
 };
 const mergeIn = r => { if (r.student && U.students) U.students = U.students.map(s => s.reg_no === r._key ? r.student : s); Object.keys(r).forEach(k => { if (!['student', '_key'].includes(k)) D[k] = r[k] }) };
-const leave = m => { token = null; store.set('token', null); store.set('me', null); D = null; boot = 'in'; Object.assign(U, { step: 1, d: {}, students: null, compare: null, open: '', q: '', err: m || '' }); draw(1) };
+const leave = m => { token = null; store.set('token', null); store.set('me', null); D = null; boot = 'in'; Object.assign(U, { step: 1, d: {}, page: 'home', prev: null, done: '', students: null, compare: null, open: '', q: '', err: m || '' }); draw(1) };
 const failed = x => { if (x.code === 'login' && D) return leave(errT(x)); if (x.code === 'suspended') return leave(errT(x)); toast(errT(x)) };
 const saved = () => toast(L('تم الحفظ.', 'Saved.'));
 const setD = d => { D = d; if (d.role === 'student') store.set('me', JSON.stringify(d)); else store.set('me', null) };
@@ -28,19 +28,43 @@ const google_ = async () => {
 };
 const signed = async r => {
   boot = 'load'; draw();
-  try { const x = await api('login', { credential: r.credential }); token = x.token; store.set('token', token); U.err = ''; setD(x.me) } catch (x) { boot = 'in'; U.err = errT(x) }
+  try { const x = await api('login', { credential: r.credential }); token = x.token; store.set('token', token); U.err = ''; setD(x.me); push.start().catch(() => { }) } catch (x) { boot = 'in'; U.err = errT(x) }
   boot = 'in'; draw(1);
 };
 
 const val = (id, z) => v(id, z);
 const A = {
-  lang() { lang = en() ? 'ar' : 'en'; store.set('lang', lang); U.err = ''; draw() },
+  lang() { lang = en() ? 'ar' : 'en'; store.set('lang', lang); U.err = ''; if (store.get('ep')) push.remember(); draw() },
   tip(x, b) { const p = b.closest('h2').nextElementSibling; p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden) },
   again() { draw() },
-  out() { window.google?.accounts?.id?.disableAutoSelect?.(); leave() },
+  async out() { await push.stop(); window.google?.accounts?.id?.disableAutoSelect?.(); leave() },
   async refresh() { setD(await api('home')); draw() },
-  tab(x) { U.tab = x; U.sure = ''; U.open = ''; draw(1); if (x === 'stu' && !U.students) return A.loadStu(); if (['dash', 'log', 'home'].includes(x)) return A.refresh() },
+  tab(x) { U.tab = x; U.prev = null; U.done = ''; U.err = ''; U.sure = ''; U.open = ''; draw(1); if (x === 'stu' && !U.students) return A.loadStu(); if (['dash', 'log', 'home', 'posts', 'ex'].includes(x)) return A.refresh() },
   async loadStu() { const r = await api('students'); U.students = r.students; if (U.tab === 'stu') draw() },
+  /* student pages: the phone's back button returns to the tiles */
+  page(x) { if (x === 'home') { if (history.state?.p) return history.back(); U.page = 'home' } else { history.pushState({ p: x }, ''); U.page = x } U.open = ''; draw(1); if (x === 'ann') store.set('read', JSON.stringify(D.posts.map(p => p.id))) },
+  async push() { try { if (await push.start(true)) toast(L('تم تفعيل الإشعارات على هذا الجهاز.', 'Notifications are on for this device.')); else toast(L('لم يتم السماح بالإشعارات.', 'Notifications were not allowed.')) } catch (x) { if (x.code) throw x; console.warn(x); toast(L('هذا المتصفح لا يسمح بالإشعارات. جرّب Chrome.', 'This browser would not turn on notifications. Try Chrome.')) } draw() },
+  nopush() { store.set('nopush', '1'); draw() },
+  /* publishing */
+  kind(x) { U.kind = x; U.err = ''; draw() },
+  preview() { try { U.prev = { ...formPost(), id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }; U.err = '' } catch (x) { if (!x.say) throw x; U.err = x.say } draw(1) },
+  unprev() { U.prev = null; draw() },
+  more() { U.done = ''; draw(1) },
+  async publish() { const { text, exam, ...q } = U.prev, r = await api('publish', q); mergeIn(r); U.done = q.id; U.prev = null; ['pt', 'pe', 'pu', 'pn', 'pk', 'pl'].forEach(k => delete U.d[k]); draw(1); api('send').catch(() => { }) },
+  pedit(x) { U.open = x; wipe('e_'); draw() },
+  async psave(id) { const p = D.posts.find(x => x.id === id), i = 'e_' + id; mergeIn(await api('editPost', { id, ar: val(i + '_a', p.ar), en: val(i + '_n', p.en), url: val(i + '_u', p.url).trim() })); U.open = ''; wipe('e_'); draw(); saved() },
+  async poff(id) { mergeIn(await api('editPost', { id, off: !D.posts.find(x => x.id === id).off })); draw(); saved() },
+  /* exams */
+  async exsave(k) { const x = D.exams.find(y => y.key === k), q = { key: k }; if (can('topic')) q.topics = val(k + '_t', x.topics).trim(); if (can('exam')) { q.meeting = val(k + '_m', x.meeting); q.date = val(k + '_d', x.ok ? x.date : onW(x.meetings.find(m => m.id === q.meeting), +x.week)) } mergeIn(await api('saveExam', q)); wipe(k); U.open = ''; draw(); toast(L('تم الحفظ وإبلاغ الطلبة.', 'Saved, and students were told.')); api('send').catch(() => { }) },
+  async exback(k) { mergeIn(await api('saveExam', { key: k, topics: null })); wipe(k); draw(); saved(); api('send').catch(() => { }) },
+  async fsave() { const f = D.final; mergeIn(await api('saveFinal', { date: val('nf_d', f.date), time: val('nf_t', f.time), place: val('nf_p', f.place) })); wipe('nf_'); draw(); toast(L('تم الحفظ وإبلاغ الطلبة.', 'Saved, and students were told.')); api('send').catch(() => { }) },
+  async plsave() { const p = D.plan; mergeIn(await api('savePlan', { auto: !!val('pl_a', p.auto), topics: Object.fromEntries([6, 7, 11, 12].map(w => [w, val('pl_' + w, p.topics[w])])), syllabus: Array.from({ length: 15 }, (_, i) => val('pl_s' + i, p.syllabus[i] || '')) })); wipe('pl_'); draw(); saved() },
+  /* Zoom, holidays */
+  async zsave(id) { const z = D.zoom.list.find(x => x.id === id) || { day: '2', time: '18:00', who: '', link: '' }, i = 'z_' + (id || 'new'); mergeIn(await api('saveZoom', { id, day: val(i + '_y', z.day), time: val(i + '_t', z.time), who: val(i + '_w', z.who), link: val(i + '_l', z.link).trim() })); wipe(i); U.open = ''; draw(); saved() },
+  async zdel(id) { if (U.sure !== 'z' + id) { U.sure = 'z' + id; return draw() } U.sure = ''; mergeIn(await api('saveZoom', { id, remove: true })); draw(); saved() },
+  async zset() { mergeIn(await api('saveZoom', { settings: true, on: !!val('zo_n', D.zoom.on), from: val('zo_f', D.zoom.from) })); wipe('zo_'); draw(); saved() },
+  async hadd() { mergeIn(await api('saveHoliday', { date: val('h_d'), name: val('h_n') })); wipe('h_'); draw(); saved() },
+  async hdel(date) { mergeIn(await api('saveHoliday', { date, remove: true })); draw(); saved() },
   /* registration */
   async regnext() {
     const q = { name: val('rn').trim(), reg_no: val('ri').trim(), college: val('rc', 'eng'), class: val('rl') };
@@ -78,29 +102,35 @@ const A = {
   /* accounts, settings */
   async asave(id, b, active) {
     const s = D.staff.find(x => x.id === id) || { name_ar: '', name_en: '', email: '', role: 'ta', until: '', perms: '', active: 'yes' }, i = 'a' + (id || 'new') + '_';
-    mergeIn(await api('saveStaff', { id, name_ar: val(i + 'a', s.name_ar), name_en: val(i + 'n', s.name_en), email: val(i + 'e', s.email), role: val(i + 't', s.role), until: val(i + 'u', s.until), active: active ?? s.active === 'yes', perms: ['cls', 'stu'].filter(p => val(i + 'p' + p, s.perms.split(',').includes(p))) }));
+    mergeIn(await api('saveStaff', { id, name_ar: val(i + 'a', s.name_ar), name_en: val(i + 'n', s.name_en), email: val(i + 'e', s.email), role: val(i + 't', s.role), until: val(i + 'u', s.until), active: active ?? s.active === 'yes', perms: permsOf(val(i + 't', s.role)).filter(p => val(i + 'p' + p, permNow({ ...s, id }, val(i + 't', s.role)).includes(p))) }));
     wipe(i); if (!id) U.open = D.staff.at(-1).id; draw(); saved();
   },
   aoff(id, b) { return A.asave(id, b, D.staff.find(x => x.id === id).active !== 'yes') },
   async inv(id) { const s = D.staff.find(x => x.id === id), u = location.origin + location.pathname, t = L(`السلام عليكم ${s.name_ar}، تمت إضافتك على Calculus II Hub. افتح الرابط واضغط «المتابعة بحساب Google» بهذا الإيميل: ${s.email}\n${u}`, `Hello ${s.name_en}, you have been added to Calculus II Hub. Open the link and press “Continue with Google” using this email: ${s.email}\n${u}`); try { await navigator.clipboard.writeText(t); toast(L('تم نسخ الدعوة.', 'Invitation copied.')) } catch { toast(L('المتصفح منع النسخ.', 'The browser blocked copying.')) } },
-  async tsave() { mergeIn(await api('saveSettings', { term_start: val('t_s', D.term.start), register_until: val('t_u', D.term.reg_until), ramadan: !!val('t_r', D.term.ramadan) })); wipe('t_'); draw(); saved() },
+  async tsave() { mergeIn(await api('saveSettings', { term_start: val('t_s', D.term.start), register_until: val('t_u', D.term.reg_until), ramadan: !!val('t_r', D.term.ramadan), tips: Object.fromEntries(['pub', 'ex', 'posts'].map(k => [k, val('t_n' + k, D.tips[k])])) })); wipe('t_'); draw(); saved() },
 };
 let working = false;
 document.addEventListener('click', async e => {
   const s = e.target.closest('summary'); if (s) { const d = s.parentNode; if (d.dataset.o) { e.preventDefault(); U.open = d.open ? '' : d.dataset.o; U.sure = ''; draw() } return }
   const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); if (working && b.dataset.a !== 'tip') return;
-  if (!['reqmove', 'mdel', 'sdel'].includes(b.dataset.a)) U.sure = '';
+  if (!['reqmove', 'mdel', 'sdel', 'zdel'].includes(b.dataset.a)) U.sure = '';
   const r = A[b.dataset.a](b.dataset.v, b);
   if (r instanceof Promise) { working = true; $('app').classList.add('busy'); try { await r } catch (x) { if (!x?.code) console.error(x); failed(x?.code ? x : { code: 'server' }) } finally { working = false; $('app').classList.remove('busy') } }
 });
 document.addEventListener('input', e => { const t = e.target; if (!t.id) return; if (t.id === 'q') { U.q = t.value; $('sl').innerHTML = X(stuList()); return } U.d[t.id] = t.type === 'checkbox' ? t.checked : t.value });
-document.addEventListener('change', e => { if ('r' in e.target.dataset) { if (e.target.id === 'rc') delete U.d.rl; draw() } });
+document.addEventListener('change', e => { if ('r' in e.target.dataset) { const t = e.target; if (t.id === 'rc') delete U.d.rl; if (t.id === 'pm') delete U.d.pd; if (t.dataset.r === 'ex') delete U.d[t.id.replace(/_m$/, '_d')]; if (/^a.*_t$/.test(t.id)) wipe(t.id.replace(/t$/, 'p')); draw() } });
 
 (async () => {
   /* a student opening the page again sees the last copy at once, while the fresh one loads */
-  try { const m = JSON.parse(store.get('me')); if (token && m?.student) D = m } catch { }
+  try { const m = JSON.parse(store.get('me')); if (token && m?.student && m.posts) D = m } catch { }
   if (!token) boot = 'in';
   draw();
-  if (token && window.HUB_API) try { setD(await api('home')); draw() } catch (x) { if (['login', 'suspended'].includes(x.code)) leave(x.code === 'suspended' ? errT(x) : ''); else if (!D) { $('app').innerHTML = `<main><div class="load"><p>${errT(x)}</p><div class="bt" style="justify-content:center">${B('reload', L('حاول مرة أخرى', 'Try again'), '', 'go')}</div></div></main>` } else toast(errT(x)) }
+  if (token && window.HUB_API) try { setD(await api('home')); draw(); push.start().catch(() => { }) } catch (x) { if (['login', 'suspended'].includes(x.code)) leave(x.code === 'suspended' ? errT(x) : ''); else if (!D) { $('app').innerHTML = `<main><div class="load"><p>${errT(x)}</p><div class="bt" style="justify-content:center">${B('reload', L('حاول مرة أخرى', 'Try again'), '', 'go')}</div></div></main>` } else toast(errT(x)) }
 })();
 A.reload = () => location.reload();
+addEventListener('popstate', () => { if (D?.role === 'student' && U.page !== 'home') { U.page = 'home'; U.open = ''; draw(1) } });
+/* fresh news when the person comes back to the page */
+let last = Date.now();
+const again = () => { if (token && D?.role === 'student' && D.student && !working) { last = Date.now(); api('home').then(d => { if (D) { setD(d); draw() } }).catch(() => { }) } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 120000) again() });
+navigator.serviceWorker?.addEventListener('message', again);

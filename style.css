@@ -82,3 +82,5 @@ td.c{font-weight:700;background:var(--soft)}td.hi{background:#c4161c;color:#fff}
 .busy{opacity:.55;pointer-events:none}
 #gbtn{min-height:44px;display:flex}
 .load{padding:60px 16px;text-align:center;color:var(--dim)}
+.pre{white-space:pre-line;overflow-wrap:anywhere}
+main a{overflow-wrap:anywhere;color:var(--act)}main a.go{color:var(--on)}

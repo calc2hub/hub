@@ -1,10 +1,11 @@
 /* shared helpers: language, small HTML builders, talking to the server */
 const $ = i => document.getElementById(i);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+/* X swaps the Arabic comma in our own wording for an English one; esc protects commas that people typed */
+const esc = s => String(s ?? '').replace(/[&<>"'،]/g, c => '&#' + c.charCodeAt(0) + ';');
 const store = { get: k => { try { return localStorage.getItem('hub_' + k) } catch { return null } }, set: (k, x) => { try { x == null ? localStorage.removeItem('hub_' + k) : localStorage.setItem('hub_' + k, x) } catch { } } };
 let lang = store.get('lang') === 'ar' ? 'ar' : 'en', token = store.get('token');
 let D = null;          // what the server sent for this person
-const U = { tab: '', page: 'home', step: 1, d: {}, open: '', err: '', q: '', sure: '', students: null, compare: null };  // what is on screen
+const U = { tab: '', page: 'home', step: 1, d: {}, open: '', err: '', q: '', sure: '', students: null, compare: null, kind: 'cancel', prev: null, done: '' };  // what is on screen
 const en = () => lang === 'en', L = (ar, e) => en() ? e : ar;
 
 const DAYN = i => [L('السبت', 'Saturday'), L('الأحد', 'Sunday'), L('الاثنين', 'Monday'), L('الثلاثاء', 'Tuesday'), L('الأربعاء', 'Wednesday'), L('الخميس', 'Thursday')][i];
@@ -19,7 +20,7 @@ const weekText = () => { const w = week(); return w < 1 ? L('يبدأ الترم
 
 const v = (id, z = '') => U.d[id] ?? z;
 const inp = (id, z = '', x = '') => `<input id="${id}" value="${esc(v(id, z))}" ${x}>`;
-const sel = (id, opts, z, x = '') => { const c = v(id, z); return `<select id="${id}" ${x}>${opts.map(([a, b]) => `<option value="${esc(a)}"${a == c ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>` };
+const sel = (id, opts, z, x = '') => { const c = v(id, z); return `<select id="${id}" ${x}>${opts.map(([a, b]) => `<option value="${esc(a)}"${a == c ? ' selected' : ''}>${esc(X(b))}</option>`).join('')}</select>` };
 const F = (l, c, h = '') => `<label class="f"><span>${l}</span>${c}${h ? `<small>${h}</small>` : ''}</label>`;
 const B = (a, t, val = '', c = '', x = '') => `<button data-a="${a}" data-v="${esc(val)}" class="${c}" ${x}>${t}</button>`;
 const empty = t => `<p class="box">${t}</p>`;
@@ -53,6 +54,16 @@ const ERR = {
   email: ['اكتب إيميل صحيح.', 'Enter a valid email.'],
   email_used: ['هذا الإيميل مستخدم بالفعل.', 'This email is already in use.'],
   date: ['اختر التاريخ.', 'Choose the date.'],
+  link: ['الرابط يجب أن يبدأ بـ https://', 'The link must start with https://'],
+  time: ['اختر الساعة.', 'Choose the time.'],
+  title: ['اكتب العنوان.', 'Write a title.'],
+  empty: ['اكتب النص.', 'Write the text.'],
+  topics: ['اكتب المنهج.', 'Write the topics.'],
+  reason: ['اكتب السبب.', 'Write the reason.'],
+  same: ['لم يتغير شيء.', 'Nothing changed.'],
+  past: ['التاريخ مر بالفعل.', 'That date has already passed.'],
+  holiday: ['هذا اليوم إجازة: ', 'That day is a holiday: '],
+  cancelled: ['هذا الموعد ملغى بالفعل.', 'This class is already cancelled.'],
   gone: ['هذا العنصر تغير أو حُذف. حدّث الصفحة.', 'This item was changed or deleted. Refresh the page.'],
   no_official: ['الصق الكشف الرسمي أولًا في تبويب Official داخل ملف Google Sheet.', 'First paste the official list into the Official tab of the Google Sheet.'],
 };
@@ -60,6 +71,11 @@ const errT = x => { const e = ERR[x.code] || ERR.server; return L(...e) + (x.inf
 
 /* The body goes as plain text on purpose: Apps Script cannot answer the extra check browsers send before JSON. */
 async function api(a, q = {}) {
+  /* reading is safe to repeat, so a busy moment is retried quietly */
+  if (['home', 'config', 'look', 'students'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
+  return ask(a, q);
+}
+async function ask(a, q) {
   let r;
   try {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
