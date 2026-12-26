@@ -1,0 +1,71 @@
+/* shared helpers: language, small HTML builders, talking to the server */
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const store = { get: k => { try { return localStorage.getItem('hub_' + k) } catch { return null } }, set: (k, x) => { try { x == null ? localStorage.removeItem('hub_' + k) : localStorage.setItem('hub_' + k, x) } catch { } } };
+let lang = store.get('lang') === 'ar' ? 'ar' : 'en', token = store.get('token');
+let D = null;          // what the server sent for this person
+const U = { tab: '', page: 'home', step: 1, d: {}, open: '', err: '', q: '', sure: '', students: null, compare: null };  // what is on screen
+const en = () => lang === 'en', L = (ar, e) => en() ? e : ar;
+
+const DAYN = i => [L('السبت', 'Saturday'), L('الأحد', 'Sunday'), L('الاثنين', 'Monday'), L('الثلاثاء', 'Tuesday'), L('الأربعاء', 'Wednesday'), L('الخميس', 'Thursday')][i];
+const col = c => (D.colleges[c] || [c, c])[en() ? 1 : 0];
+const mt = t => t === 'lec' ? L('محاضرة', 'Lecture') : L('سكشن', 'Section');
+const lt = x => `<bdi dir="ltr">${esc(x)}</bdi>`;
+const tm = i => lt((D.term.slots[i] || '').replace('-', ' - '));
+const un = s => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c) };
+const fd = (s, o = { weekday: 'long', day: 'numeric', month: 'long' }) => /^\d{4}-\d\d-\d\d$/.test(s) ? un(s).toLocaleDateString(en() ? 'en-GB' : 'ar-EG-u-nu-latn', o) : esc(s);
+const week = () => /^\d{4}-/.test(D.term.start) ? Math.floor(Math.round((un(D.today) - un(D.term.start)) / 864e5) / 7) + 1 : 0;
+const weekText = () => { const w = week(); return w < 1 ? L('يبدأ الترم ', 'Term starts ') + fd(D.term.start) : w > 17 ? L('انتهى الترم', 'The term is over') : w > 15 ? L('فترة امتحانات الفاينال', 'Final exam period') : L(`الأسبوع ${w} من 15`, `Week ${w} of 15`) };
+
+const v = (id, z = '') => U.d[id] ?? z;
+const inp = (id, z = '', x = '') => `<input id="${id}" value="${esc(v(id, z))}" ${x}>`;
+const sel = (id, opts, z, x = '') => { const c = v(id, z); return `<select id="${id}" ${x}>${opts.map(([a, b]) => `<option value="${esc(a)}"${a == c ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>` };
+const F = (l, c, h = '') => `<label class="f"><span>${l}</span>${c}${h ? `<small>${h}</small>` : ''}</label>`;
+const B = (a, t, val = '', c = '', x = '') => `<button data-a="${a}" data-v="${esc(val)}" class="${c}" ${x}>${t}</button>`;
+const empty = t => `<p class="box">${t}</p>`;
+const H2 = (t, tip) => `<h2>${t}${tip ? `<button class="q" data-a="tip" aria-expanded="false" aria-label="${L('شرح', 'Help')}: ${t}">?</button>` : ''}</h2>${tip ? `<p class="tipx" hidden>${tip}</p>` : ''}`;
+const langB = () => B('lang', en() ? 'العربية' : 'English', '', 'sm', `lang="${en() ? 'ar' : 'en'}"`);
+const wipe = p => Object.keys(U.d).forEach(k => k.startsWith(p) && delete U.d[k]);
+let tid;
+const X = t => en() ? t.replaceAll('،', ',') : t;
+const toast = t => { const e = $('toast'); e.textContent = X(t); e.className = 'on'; clearTimeout(tid); tid = setTimeout(() => e.className = '', 5000) };
+
+/* every error the server can send, in words */
+const ERR = {
+  net: ['تعذر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.', 'Could not connect. Check your internet and try again.'],
+  server: ['حدث خطأ. حاول مرة أخرى بعد قليل.', 'Something went wrong. Please try again shortly.'],
+  busy: ['الضغط كبير الآن. حاول بعد دقيقة.', 'Very busy right now. Try again in a minute.'],
+  login: ['انتهت الجلسة. ادخل بحساب Google مرة أخرى.', 'Please sign in with Google again.'],
+  not_ready: ['المنصة لم تجهز بعد.', 'The hub is not ready yet.'],
+  suspended: ['هذا الحساب موقوف أو انتهت مدته. تواصل مع منسق المقرر.', 'This account is suspended or has expired. Contact the course coordinator.'],
+  denied: ['ليس لديك صلاحية لهذا الإجراء.', 'You do not have permission to do this.'],
+  staff_account: ['هذا الإيميل لحساب مدرس.', 'This email belongs to a staff account.'],
+  closed: ['انتهى وقت التسجيل. تواصل مع المعيد أو المحاضر.', 'Registration is closed. Speak to your TA or lecturer.'],
+  name: ['اكتب الاسم بحروف فقط، بدون أرقام أو رموز.', 'Use letters only in the name, no digits or symbols.'],
+  name4: ['اكتب الاسم الرباعي كاملًا.', 'Enter all four names.'],
+  reg_no: ['رقم التسجيل أرقام فقط، من 6 إلى 12 رقمًا.', 'The registration number is 6 to 12 digits.'],
+  letters: ['اكتب الفصل بحروف إنجليزية، مثل T أو T+U.', 'Write classes in English letters, like T or T+U.'],
+  no_class: ['هذا الفصل غير موجود: ', 'This class does not exist: '],
+  no_teacher: ['اختر المدرس.', 'Choose the teacher.'],
+  clash: ['المدرس لديه موعد آخر في نفس الوقت مع: ', 'This teacher is already teaching at that time: '],
+  exists: ['موجود بالفعل.', 'It already exists.'],
+  taken: ['رقم التسجيل مستخدم لطالب آخر.', 'That registration number belongs to another student.'],
+  email: ['اكتب إيميل صحيح.', 'Enter a valid email.'],
+  email_used: ['هذا الإيميل مستخدم بالفعل.', 'This email is already in use.'],
+  date: ['اختر التاريخ.', 'Choose the date.'],
+  gone: ['هذا العنصر تغير أو حُذف. حدّث الصفحة.', 'This item was changed or deleted. Refresh the page.'],
+  no_official: ['الصق الكشف الرسمي أولًا في تبويب Official داخل ملف Google Sheet.', 'First paste the official list into the Official tab of the Google Sheet.'],
+};
+const errT = x => { const e = ERR[x.code] || ERR.server; return L(...e) + (x.info || '') };
+
+/* The body goes as plain text on purpose: Apps Script cannot answer the extra check browsers send before JSON. */
+async function api(a, q = {}) {
+  let r;
+  try {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
+    const res = await fetch(window.HUB_API, { method: 'POST', body: JSON.stringify({ a, t: token, ...q }), signal: c.signal });
+    r = await res.json(); clearTimeout(t);
+  } catch { throw { code: 'net' } }
+  if (r.ok) return r.data;
+  throw { code: r.err, info: r.info };
+}
