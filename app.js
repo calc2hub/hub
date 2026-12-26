@@ -10,7 +10,7 @@ const draw = top => {
   if ($('gbtn')) google_();
 };
 const mergeIn = r => { if (r.student && U.students) U.students = U.students.map(s => s.reg_no === r._key ? r.student : s); Object.keys(r).forEach(k => { if (!['student', '_key'].includes(k)) D[k] = r[k] }) };
-const leave = m => { token = null; store.set('token', null); store.set('me', null); D = null; G = null; boot = 'in'; Object.assign(U, { step: 1, d: {}, page: 'home', prev: null, done: '', students: null, compare: null, gv: '', glog: null, open: '', q: '', err: m || '' }); draw(1) };
+const leave = m => { token = null; store.set('token', null); store.set('me', null); D = null; G = null; boot = 'in'; Object.assign(U, { step: 1, d: {}, page: 'home', prev: null, done: '', students: null, compare: null, gv: '', rev: null, chg: null, glog: null, open: '', q: '', err: m || '' }); draw(1) };
 const failed = x => { if (x.code === 'login' && D) return leave(errT(x)); if (x.code === 'suspended') return leave(errT(x)); toast(errT(x)) };
 const saved = () => toast(L('تم الحفظ.', 'Saved.'));
 const setD = d => { D = d; if (d.role === 'student') store.set('me', JSON.stringify(d)); else store.set('me', null) };
@@ -39,7 +39,7 @@ const A = {
   again() { draw() },
   async out() { await flushG(); P.m.clear(); await push.stop(); window.google?.accounts?.id?.disableAutoSelect?.(); leave() },
   async refresh() { setD(await api('home')); draw() },
-  async tab(x) { if (P.m.size) await flushG(); if (x !== 'gr') G = null; U.tab = x; U.prev = null; U.done = ''; U.err = ''; U.sure = ''; U.open = ''; draw(1); if (x === 'stu' && !U.students) return A.loadStu(); if (x === 'gr') { await loadG(U.gk); return draw() } if (['dash', 'log', 'home', 'posts', 'ex'].includes(x)) return A.refresh() },
+  async tab(x) { if (P.m.size) await flushG(); if (x !== 'gr') G = null; U.tab = x; U.prev = null; U.rev = null; U.chg = null; U.done = ''; U.err = ''; U.sure = ''; U.open = ''; draw(1); if (x === 'stu' && !U.students) return A.loadStu(); if (x === 'gr') { await loadG(U.gk); return draw() } if (['dash', 'log', 'home', 'posts', 'ex'].includes(x)) return A.refresh() },
   async loadStu() { const r = await api('students'); U.students = r.students; if (U.tab === 'stu') draw() },
   /* student pages: the phone's back button returns to the tiles */
   page(x) { if (x === 'home') { if (history.state?.p) return history.back(); U.page = 'home' } else { history.pushState({ p: x }, ''); U.page = x } U.open = ''; draw(1); if (x === 'ann') store.set('read', JSON.stringify(D.posts.map(p => p.id))) },
@@ -68,17 +68,41 @@ const A = {
   /* marks */
   async gcls(x) { await flushG(); U.gk = x; delete U.d.gcl; await loadG(x); draw(); $('gsec')?.scrollIntoView() },
   async gver(x) { await flushG(); U.gv = x; draw() },
-  async gdo(a, q, say) { await flushG(); const r = await api(a, { key: G.key, ...q }); gotG(r); U.sure = ''; draw(); toast(say(r)) },
-  gsub(c) {
-    const y = 'g' + G.key + ':' + c + '|', n = U.sure.startsWith(y) ? +U.sure.split('|')[1] : 0;
-    return A.gdo('submitMarks', { c, blanks: n }, () => L('تم التسليم وقفل العمود. للتعديل اطلب من المنسق إعادة فتحه.', 'Submitted and locked. To change it, ask the coordinator to reopen it.')).catch(x => { if (x.code !== 'blanks') throw x; U.sure = y + x.info; draw(); toast(L(`${x.info} خانة فارغة ستحسب صفرًا. اضغط مرة أخرى للتأكيد.`, `${x.info} blank boxes will count as 0. Tap again to confirm.`)) });
+  async gdo(a, q, say) { await flushG(); const r = await api(a, { key: G.key, ...q }); if (['reopenMarks', 'takeBack'].includes(a)) api('send').catch(() => { }); gotG(r); U.sure = ''; draw(); toast(say(r)) },
+  async gsub(c) {
+    const y = 'g' + G.key + ':' + c, n = blankN(c); if (!colRows(c).length) throw { code: 'no_students' };
+    if (n && U.sure !== y) { U.sure = y; draw(); return toast(L(`${n} خانة فارغة ستحسب صفرًا. اضغط مرة أخرى للتأكيد.`, `${n} blank boxes will count as 0. Tap again to confirm.`)) }
+    U.sure = ''; gotG(await sendG([c])); draw(); toast(L('تم التسليم وقفل العمود. للتعديل اطلب من المنسق إعادة فتحه.', 'Submitted and locked. To change it, ask the coordinator to reopen it.'));
   },
-  gopen(c) { return A.gdo('reopenMarks', { c }, () => L('تم الفتح. سيظهر في «المتابعة» عندما يسلّم من جديد.', 'Reopened. It appears under Overview when it is submitted again.')) },
-  glift(r) { return A.gdo('grace', { r }, x => L(`تمت إضافة الرأفة. عدد الطلاب: ${x.n}`, `Grace marks added. Students: ${x.n}`)) },
+  async gall() {
+    const f = filled(E6.filter(c => secC(c) ? G.sec : G.lec)), y = 'all' + G.key;
+    if ((f.some(blankN) || lostGrace(f)) && U.sure !== y) { U.sure = y; return draw() }
+    U.sure = ''; gotG(await sendG(f)); draw(); toast(L('تم تسليم كل الأعمدة وقفلها. للتعديل اطلب من المنسق إعادة فتحها.', 'All submitted and locked. To change a column, ask the coordinator to reopen it.'));
+  },
+  gtake(c) { const y = 't' + G.key + ':' + c + '|', n = U.sure.startsWith(y) ? +U.sure.slice(y.length) : 0; return A.gdo('takeBack', { c, drop: n }, () => L('تم السحب، ورجعت آخر درجات مسلّمة.', 'Taken back. The last submitted marks are in place.')).catch(x => { if (x.code !== 'unsent') throw x; U.sure = y + x.info; draw() }) },
+  gopen(c) { return A.gdo('reopenMarks', { c }, () => L('تم الفتح وإبلاغ صاحبه. سيظهر في «المتابعة» عندما يسلّم من جديد.', 'Reopened, and its teacher is told. It appears under Overview when it is submitted again.')) },
+  glift(r) { return A.gdo('grace', { r }, x => L(`تمت إضافة الدرجات. عدد الطلاب: ${x.n}`, `Marks added. Students: ${x.n}`)) },
   gun(r) { return A.gdo('grace', { r, undo: true }, () => L('تم التراجع.', 'Undone.')) },
   gfix(r) { return A.gdo('closeGap', { r }, x => L(`تم التعديل في نسخة المنسق فقط. عدد الطلاب: ${x.n}`, `Changed in the coordinator copy only. Students: ${x.n}`)) },
   gback(r) { return A.gdo('closeGap', { r, undo: true }, () => L('رجعت درجات المحاضر لهذا الطالب.', 'This student is back to the lecturer’s marks.')) },
-  gappr(x) { return A.gdo('approve', { on: x === 'on' }, () => x === 'on' ? L('تم الاعتماد، وظهرت النسخة المعتمدة للمحاضر.', 'Approved. The lecturer can now see the approved copy.') : L('تم إلغاء الاعتماد.', 'Approval cancelled.')) },
+  async gappr(x) {
+    await flushG(); if (x === 'on' && U.sure !== 'ap' + G.key && leftG().some(Boolean)) { U.sure = 'ap' + G.key; return draw() }
+    return A.gappr1(x);
+  },
+  async grev() { await flushG(); U.rev = (await api('review')).review; wipe('rv_'); draw() },
+  grevx() { U.rev = null; draw() },
+  async gappall() {
+    const l = U.rev.filter(revOn);
+    try { await A.gdo('approveAll', { list: l.map(x => ({ key: x.key, mark: x.mark })) }, x => L(`تم اعتماد الكشوف وقفلها. عدد الفصول: ${x.n}`, `Approved and locked. Classes: ${x.n}`)) } finally { U.rev = null; wipe('rv_'); draw() }
+  },
+  /* the sheet goes into its own block, which is the only thing the printer sees */
+  async gprint() { if (P.m.size) await flushG(); paper(printV(), `Calculus II ${G.key.replace(':', ' ')}`) },
+  async glvl() { await flushG(); U.lvl = (await api('levels')).levels; U.open = 'glvl'; draw() },
+  async glvset(x) { const [college, level] = x.split(':'); await flushG(); const r = await api('setLevel', { key: G.key, college, level: +level }); D.rules = r.rules; gotG(r); U.rev = null; U.open = 'glvl'; draw(); saved() },
+  async gchg() { await flushG(); U.chg = (await api('changes')).changes; U.open = 'gchg'; draw() },
+  async gchgcopy() { try { await navigator.clipboard.writeText(chgT()); toast(L('تم النسخ.', 'Copied.')) } catch { toast(L('المتصفح منع النسخ.', 'The browser blocked copying.')) } },
+  gchgprint() { paper(`<h1>${L('Calculus II: التعديلات للبورتال', 'Calculus II: changes for the portal')}</h1><p>${lt(D.today.split('-').reverse().join('/'))}</p>${chgV()}`, 'Calculus II changes') },
+  gappr1(x) { return A.gdo('approve', { on: x === 'on' }, () => x === 'on' ? L('تم اعتماد الكشف وقفله.', 'Approved and locked.') : L('تم إلغاء الاعتماد.', 'Approval cancelled.')) },
   async gadd() { await A.gdo('addStudent', { name: val('gan'), reg_no: val('gai') }, () => L('تمت الإضافة.', 'Added.')); wipe('ga'); U.students = null; U.open = ''; draw() },
   async glog() { U.glog = (await api('marksLog')).marksLog; draw() },
   async gcopy() { await flushG(); try { await navigator.clipboard.writeText(copyG()); toast(L('تم النسخ. الصقه في Excel أو Google Sheets.', 'Copied. Paste it into Excel or Google Sheets.')) } catch { toast(L('المتصفح منع النسخ.', 'The browser blocked copying.')) } },
@@ -128,11 +152,15 @@ const A = {
   async inv(id) { const s = D.staff.find(x => x.id === id), u = location.origin + location.pathname, t = L(`السلام عليكم ${s.name_ar}، تمت إضافتك على Calculus II Hub. افتح الرابط واضغط «المتابعة بحساب Google» بهذا الإيميل: ${s.email}\n${u}`, `Hello ${s.name_en}, you have been added to Calculus II Hub. Open the link and press “Continue with Google” using this email: ${s.email}\n${u}`); try { await navigator.clipboard.writeText(t); toast(L('تم نسخ الدعوة.', 'Invitation copied.')) } catch { toast(L('المتصفح منع النسخ.', 'The browser blocked copying.')) } },
   async tsave() { mergeIn(await api('saveSettings', { term_start: val('t_s', D.term.start), register_until: val('t_u', D.term.reg_until), ramadan: !!val('t_r', D.term.ramadan), tips: Object.fromEntries(['pub', 'ex', 'posts', 'gr'].map(k => [k, val('t_n' + k, D.tips[k])])) })); wipe('t_'); draw(); saved() },
 };
+const paper = (html, name) => {
+  let e = $('pr'); if (!e) { e = document.createElement('div'); e.id = 'pr'; document.body.append(e) }
+  e.innerHTML = X(html); const old = document.title; document.title = name; addEventListener('afterprint', () => { document.title = old; e.innerHTML = '' }, { once: true }); print();
+};
 let working = false;
 document.addEventListener('click', async e => {
   const s = e.target.closest('summary'); if (s) { const d = s.parentNode; if (d.dataset.o === 'prog') { U.prog = d.open ? false : true; return } if (d.dataset.o) { e.preventDefault(); U.open = d.open ? '' : d.dataset.o; U.sure = ''; draw() } return }
   const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); if (working && b.dataset.a !== 'tip') return;
-  if (!['reqmove', 'mdel', 'sdel', 'zdel', 'gsub'].includes(b.dataset.a)) U.sure = '';
+  if (!['reqmove', 'mdel', 'sdel', 'zdel', 'gsub', 'gall', 'gtake', 'gappr'].includes(b.dataset.a)) U.sure = '';
   return run_(() => A[b.dataset.a](b.dataset.v, b));
 });
 const run_ = async fn => {

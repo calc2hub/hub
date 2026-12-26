@@ -84,3 +84,13 @@ td.c{font-weight:700;background:var(--soft)}td.hi{background:#c4161c;color:#fff}
 .load{padding:60px 16px;text-align:center;color:var(--dim)}
 .pre{white-space:pre-line;overflow-wrap:anywhere}
 main a{overflow-wrap:anywhere;color:var(--act)}main a.go{color:var(--on)}
+/* the printed final sheet */
+#pr{display:none}
+@media print{
+:root,:root[data-theme]{color-scheme:light}@page{size:A4;margin:12mm}
+body>*:not(#pr){display:none!important}
+#pr{display:block;color:#000;background:#fff;font-size:11pt;line-height:1.4}#pr h1{font-size:16pt;margin-bottom:4pt}
+body{overflow:visible}#pr td *{font-size:inherit}
+#pr table{width:100%;border-collapse:collapse;border:1px solid #555;margin-block:8pt}#pr th,#pr td{border:1px solid #555!important;padding:3pt 4pt;text-align:center;white-space:normal;background:none;color:#000;font-size:9.5pt}#pr .nm{text-align:start}
+#pr thead{display:table-header-group}#pr tr{break-inside:avoid}#pr .dim{color:#000}#pr .gnp{display:none}#pr h3{font-size:12pt;break-after:avoid}
+}
