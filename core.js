@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"'،]/g, c => '&#' + c.charCodeAt(
 const store = { get: k => { try { return localStorage.getItem('hub_' + k) } catch { return null } }, set: (k, x) => { try { x == null ? localStorage.removeItem('hub_' + k) : localStorage.setItem('hub_' + k, x) } catch { } } };
 let lang = store.get('lang') === 'ar' ? 'ar' : 'en', token = store.get('token');
 let D = null;          // what the server sent for this person
-const U = { tab: '', page: 'home', step: 1, d: {}, open: '', err: '', q: '', sure: '', students: null, compare: null, kind: 'cancel', prev: null, done: '' };  // what is on screen
+const U = { tab: '', page: 'home', step: 1, d: {}, open: '', err: '', q: '', sure: '', students: null, compare: null, gv: '', glog: null, kind: 'cancel', prev: null, done: '' };  // what is on screen
 const en = () => lang === 'en', L = (ar, e) => en() ? e : ar;
 
 const DAYN = i => [L('السبت', 'Saturday'), L('الأحد', 'Sunday'), L('الاثنين', 'Monday'), L('الثلاثاء', 'Tuesday'), L('الأربعاء', 'Wednesday'), L('الخميس', 'Thursday')][i];
@@ -65,6 +65,15 @@ const ERR = {
   holiday: ['هذا اليوم إجازة: ', 'That day is a holiday: '],
   cancelled: ['هذا الموعد ملغى بالفعل.', 'This class is already cancelled.'],
   gone: ['هذا العنصر تغير أو حُذف. حدّث الصفحة.', 'This item was changed or deleted. Refresh the page.'],
+  mark: ['اكتب رقمًا، أو اترك الخانة فارغة للغائب.', 'Type a number, or leave it blank if absent.'],
+  mark_max: ['الدرجة أكبر من الحد: ', 'That is more than the maximum, '],
+  locked: ['العمود مقفول. اطلب من المنسق إعادة فتحه.', 'This column is locked. Ask the coordinator to reopen it.'],
+  approved: ['الكشف معتمد. يجب إلغاء الاعتماد أولًا.', 'The sheet is approved. The approval must be cancelled first.'],
+  no_students: ['لا يوجد طلاب.', 'There are no students.'],
+  not_submitted: ['لم يسلّم بعد: ', 'Not submitted yet: '],
+  scale: ['حدود التقديرات يجب أن تكون تنازلية.', 'The grade limits must go down in order.'],
+  sum100: ['مجموع الدرجات يجب أن يكون 100.', 'The marks must add up to 100.'],
+  over: ['لا يمكن: توجد درجات مرصودة أكبر من الحد الجديد. عدد الطلاب: ', 'Not possible: some marks are above the new maximum. Students: '],
   no_official: ['الصق الكشف الرسمي أولًا في تبويب Official داخل ملف Google Sheet.', 'First paste the official list into the Official tab of the Google Sheet.'],
 };
 const errT = x => { const e = ERR[x.code] || ERR.server; return L(...e) + (x.info || '') };
@@ -72,7 +81,7 @@ const errT = x => { const e = ERR[x.code] || ERR.server; return L(...e) + (x.inf
 /* The body goes as plain text on purpose: Apps Script cannot answer the extra check browsers send before JSON. */
 async function api(a, q = {}) {
   /* reading is safe to repeat, so a busy moment is retried quietly */
-  if (['home', 'config', 'look', 'students'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
+  if (['home', 'config', 'look', 'students', 'marks', 'marksLog'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
   return ask(a, q);
 }
 async function ask(a, q) {
