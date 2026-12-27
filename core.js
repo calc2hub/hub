@@ -76,6 +76,10 @@ const ERR = {
   not_submitted: ['لم يسلّم بعد: ', 'Not submitted yet: '],
   scale: ['حدود التقديرات يجب أن تكون تنازلية.', 'The grade limits must go down in order.'],
   sum100: ['مجموع الدرجات يجب أن يكون 100.', 'The marks must add up to 100.'],
+  no_lecturer: ['ليس لهذا الفصل محاضر معتمد: ', 'This class has no approved lecturer: '],
+  due: ['موعد التسليم قبل موعد الاستلام.', 'The return date is before the collection date.'],
+  ctl_order: ['أكد استلام الأوراق أولًا، أو ألغِ الخطوات التالية لها.', 'Confirm receiving the papers first, or untick the later steps.'],
+  ctl_done: ['أكد المنسق استلام الأوراق، فلا يمكن التعديل.', 'The coordinator confirmed the return, so this can no longer change.'],
   over: ['لا يمكن: توجد درجات مرصودة أكبر من الحد الجديد. عدد الطلاب: ', 'Not possible: some marks are above the new maximum. Students: '],
   no_official: ['الصق الكشف الرسمي أولًا في تبويب Official داخل ملف Google Sheet.', 'First paste the official list into the Official tab of the Google Sheet.'],
 };
@@ -84,7 +88,7 @@ const errT = x => { const e = ERR[x.code] || ERR.server; return L(...e) + (x.inf
 /* The body goes as plain text on purpose: Apps Script cannot answer the extra check browsers send before JSON. */
 async function api(a, q = {}) {
   /* reading is safe to repeat, so a busy moment is retried quietly */
-  if (['home', 'config', 'look', 'students', 'marks', 'marksLog'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
+  if (['home', 'config', 'look', 'students', 'marks', 'marksLog', 'control'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
   return ask(a, q);
 }
 async function ask(a, q) {

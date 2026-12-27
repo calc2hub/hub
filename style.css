@@ -20,7 +20,7 @@ option{background:var(--bg);color:var(--ink)}
 input[type=checkbox],input[type=radio]{width:22px;height:22px;accent-color:var(--cob);flex:none}
 .f{display:grid;gap:4px;margin-bottom:14px}.f>span{font-weight:500}.f small{color:var(--dim);font-size:14px}
 .ck{display:flex;gap:10px;align-items:center;min-height:44px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 16px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 16px;align-items:start}
 .hero{background:var(--cob);color:#fff;padding-block:22px 18px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}
 .top b{font-family:Alexandria,sans-serif;font-size:18px}
@@ -84,6 +84,23 @@ td.c{font-weight:700;background:var(--soft)}td.hi{background:#c4161c;color:#fff}
 .load{padding:60px 16px;text-align:center;color:var(--dim)}
 .pre{white-space:pre-line;overflow-wrap:anywhere}
 main a{overflow-wrap:anywhere;color:var(--act)}main a.go{color:var(--on)}
+.kinds.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* week grids: classes, exams, a teacher's timetable */
+h4{margin:18px 0 8px;font-size:17px}
+.wk6{table-layout:fixed;min-width:760px}.wk6 th:first-child{width:104px}.wk6 td,.exg td{vertical-align:top;padding:5px;white-space:normal}.ph{display:none}.exg th small{display:block;white-space:normal}.exg{max-width:760px}
+.chip{display:grid;gap:1px;width:100%;text-align:start;font-size:14px;line-height:1.4;font-weight:400;padding:7px 9px;border-radius:9px;background:light-dark(#edf0ff,#1f2867);border:1px solid var(--line);margin-bottom:5px;overflow-wrap:anywhere;white-space:normal}.chip b{font-size:16px}.chip em{font-style:normal;font-weight:700}
+.chip.r{border:2px solid var(--red)}.chip.r em{color:var(--red)}.chip.y{background:var(--lem);color:#11163a}.chip.r.y em{color:#a00f14}.chip[aria-expanded=true]{outline:3px solid var(--act)}
+.plus{width:100%;min-height:36px;padding:0;border-style:dashed;color:var(--dim)}
+.plusd{display:none}
+.papers{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:0 14px;margin-top:6px}
+.ctl{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px;max-width:680px}.ctl .row{padding-block:8px}
+.dt{display:block;color:var(--dim);font-size:13px}th.wrap{white-space:normal;min-width:110px}
+@media(max-width:640px){
+.wk6{min-width:0;display:block;border:0}.wk6 thead{display:none}.wk6 tbody,.wk6 tr{display:block}.wk6 tr>th{display:block;width:auto!important;text-align:start;font-weight:700;font-size:16px}
+.wk6 td{display:grid;grid-template-columns:104px minmax(0,1fr);gap:2px 8px;align-items:start;border-top:0;text-align:start}.wk6 td>*{grid-column:2}.wk6 td>.ph{display:block;grid-column:1;grid-row:1;font-size:14px;color:var(--dim)}
+.wk6 .none,.wk6.ed .plus{display:none}.wk6.ed tr.none,.wk6.ed tr{display:block}.wk6.ed tr>th{display:flex;align-items:center;justify-content:space-between}
+.plusd{display:block;min-height:36px;min-width:44px;padding:0;background:var(--bg)}.kinds.three button{padding-inline:6px}
+}
 /* the printed final sheet */
 #pr{display:none}
 @media print{
