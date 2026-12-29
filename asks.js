@@ -106,7 +106,7 @@ const coTools = () => {
   ${Q.n ? `<h2 style="margin-top:34px">${L('مسح الطلبات بعد نهاية الترم', 'Erase requests after the term')}</h2><p class="dim">${L('تُمسح كل الطلبات وأسبابها وإشعارات الطلبة نهائيًا. تبقى الإحصائية بالأعداد فقط، وتبقى الدرجات.', 'Every request, its reason and the students’ notices are erased for good. Only the numbers stay, and the marks are not touched.')}</p>${B('aerase', U.sure === 'erase' ? L(`اضغط لتأكيد مسح ${Q.n} طلب نهائيًا`, `Tap to confirm erasing ${Q.n} requests for good`) : L('مسح كل الطلبات', 'Erase all requests'), '', 'bad sm')}` : ''}`;
 };
 const asksV = () => {
-  const Q = U.asks; if (!Q) return `<p class="load">${L('جار التحميل…', 'Loading…')}</p>`;
+  const Q = U.asks; if (!Q) return sk();
   const q = v('aq').trim(), hit = a => !q || (a.name + ' ' + a.r).includes(q), all = Q.list.filter(a => a.status !== 'open' && hit(a)), wait = all.filter(openA), mk = all.filter(a => makeK(a) && a.status === 'done' && !a.missed && !a.rec).sort((a, b) => a.date < b.date ? -1 : 1), rest = all.filter(a => !wait.includes(a) && !mk.includes(a));
   return H2(L('طلبات الطلبة', 'Student requests'), office() ? L('ترى كل الطلبات، ويمكنك تغيير أي قرار. الطالب لا يرى من رد عليه.', 'You see every request and can change any decision. Students do not see who answered.') : L('طلبات امتحاناتك فقط. الطالب يرى الرد، ولا يستطيع الرد عليه.', 'Only requests about your own exams. The student sees your answer and cannot reply to it.')) +
     (Q.list.length > 8 ? `<div class="nar">${F(L('بحث بالاسم أو الرقم', 'Search by name or number'), inp('aq', '', 'type="search" data-r="q"'))}</div>` : '') +
@@ -129,7 +129,7 @@ const askA = {
   bell() { if (D.role === 'student') return U.page === 'bell' ? undefined : A.page('bell'); return A.tab('bell') },
   bgo(x) { if (D.role !== 'student') return A.tab(x); history.replaceState({ p: x }, ''); U.page = x; U.open = ''; if (x === 'ann') bellRead(D.posts.map(p => p.id)); draw(1) },
   ball() { bellRead(bellAll().filter(x => x.nw).map(x => x.id)); draw() },
-  bdel(id) { BL.x.push(id); delete BL.s[id]; U.open = ''; bellSave(); draw() },
+  bdel(id) { return drop({ hide() { const s = BL.s[id]; BL.x.push(id); delete BL.s[id]; U.open = ''; bellSave(); return () => { BL.x = BL.x.filter(x => x !== id); if (s) BL.s[id] = s; bellSave() } } }) },
   blater(x) { const [id, w] = x.split('|'), now = nowC(); BL.s[id] = w === 'h' ? cairo(Date.now() + 36e5) : w === 'e' ? now.slice(0, 10) + ' 19:00' : plus(now.slice(0, 10), 1) + ' 09:00'; U.open = ''; bellSave(); draw(); toast(L('سيعود ', 'It will come back ') + whenB(BL.s[id])) },
   bnow(id) { delete BL.s[id]; BL.r = BL.r.filter(x => x !== id); U.open = ''; bellSave(); draw() },
   akind(k) { U.ak = U.ak === k ? '' : k; U.err = ''; wipe('q_'); draw() },

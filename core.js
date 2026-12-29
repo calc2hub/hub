@@ -12,7 +12,7 @@ const DAYN = i => [L('السبت', 'Saturday'), L('الأحد', 'Sunday'), L('ا
 const col = c => (D.colleges[c] || [c, c])[en() ? 1 : 0];
 const mt = t => t === 'lec' ? L('محاضرة', 'Lecture') : L('سكشن', 'Section');
 const lt = x => `<bdi dir="ltr">${esc(x)}</bdi>`;
-const tm = i => lt((D.term.slots[i] || '').replace('-', ' - '));
+const tm = i => `<span class="nw">${lt((D.term.slots[i] || '').replace('-', ' - '))}</span>`;
 const un = s => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c) };
 const fd = (s, o = { weekday: 'long', day: 'numeric', month: 'long' }) => /^\d{4}-\d\d-\d\d$/.test(s) ? un(s).toLocaleDateString(en() ? 'en-GB' : 'ar-EG-u-nu-latn', o) : esc(s);
 const week = () => /^\d{4}-/.test(D.term.start) ? Math.floor(Math.round((un(D.today) - un(D.term.start)) / 864e5) / 7) + 1 : 0;
@@ -23,13 +23,18 @@ const inp = (id, z = '', x = '') => `<input id="${id}" value="${esc(v(id, z))}" 
 const sel = (id, opts, z, x = '') => { const c = v(id, z); return `<select id="${id}" ${x}>${opts.map(([a, b]) => `<option value="${esc(a)}"${a == c ? ' selected' : ''}>${esc(X(b))}</option>`).join('')}</select>` };
 const F = (l, c, h = '') => `<label class="f"><span>${l}</span>${c}${h ? `<small>${h}</small>` : ''}</label>`;
 const B = (a, t, val = '', c = '', x = '') => `<button data-a="${a}" data-v="${esc(val)}" class="${c}" ${x}>${t}</button>`;
-const empty = t => `<p class="box">${t}</p>`;
+const empty = t => `<p class="box mt">${t}</p>`;
 const H2 = (t, tip) => `<h2>${t}${tip ? `<button class="q" data-a="tip" aria-expanded="false" aria-label="${L('شرح', 'Help')}: ${t}">?</button>` : ''}</h2>${tip ? `<p class="tipx" hidden>${tip}</p>` : ''}`;
 const langB = () => B('lang', en() ? 'العربية' : 'English', '', 'sm', `lang="${en() ? 'ar' : 'en'}"`);
 const wipe = p => Object.keys(U.d).forEach(k => k.startsWith(p) && delete U.d[k]);
 let tid;
 const X = t => en() ? t.replaceAll('،', ',') : t;
-const toast = t => { const e = $('toast'); e.textContent = X(t); e.className = 'on'; clearTimeout(tid); tid = setTimeout(() => e.className = '', 5000) };
+const toastOff = () => { clearTimeout(tid); $('toast').className = '' };
+const toast = (t, btn = '') => { const e = $('toast'); e.textContent = X(t); if (btn) e.insertAdjacentHTML('beforeend', ' ' + X(btn)); e.className = 'on'; clearTimeout(tid); tid = setTimeout(toastOff, btn ? 7000 : 5000) };
+/* the shape of the page while it loads; words appear only when it takes unusually long */
+const sk = (kind = 'rows') => `<div class="load sk ${kind}" role="status" aria-label="${L('جار التحميل', 'Loading')}" data-t="${L('الاتصال أبطأ من المعتاد، لحظات…', 'Slower than usual, one moment…')}">${kind === 'boot' ? '<i class="s1"></i><i class="s2"></i>' : ''}${'<i></i>'.repeat(kind === 'table' ? 9 : 5)}</div>`;
+const themeIn = () => { const t = store.get('theme'), h = document.documentElement; if (t === 'light' || t === 'dark') h.dataset.theme = t; else delete h.dataset.theme };
+themeIn();
 
 /* every error the server can send, in words */
 const ERR = {
@@ -104,15 +109,17 @@ const errT = x => { const e = ERR[x.code] || ERR.server; return L(...e) + (x.inf
 
 /* The body goes as plain text on purpose: Apps Script cannot answer the extra check browsers send before JSON. */
 async function api(a, q = {}) {
+  /* a delete still waiting for its Undo goes first, so everything reaches the server in the order it was done */
+  if (!['bell', 'opens', 'send', 'config'].includes(a)) await sendUn();
   /* reading is safe to repeat, so a busy moment is retried quietly */
-  if (['home', 'config', 'look', 'students', 'marks', 'marksLog', 'control', 'asks', 'opens', 'bell'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
+  if (['home', 'config', 'look', 'students', 'student', 'marks', 'marksLog', 'control', 'asks', 'opens', 'bell'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
   return ask(a, q);
 }
-async function ask(a, q) {
+async function ask(a, q, leaving) {
   let r;
   try {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 45000);
-    const res = await fetch(window.HUB_API, { method: 'POST', body: JSON.stringify({ a, t: token, ...q }), signal: c.signal });
+    const res = await fetch(window.HUB_API, { method: 'POST', body: JSON.stringify({ a, t: token, ...q }), signal: c.signal, keepalive: !!leaving });
     r = await res.json(); clearTimeout(t);
   } catch { throw { code: 'net' } }
   if (r.ok) return r.data;

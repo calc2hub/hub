@@ -3,14 +3,13 @@ let boot = 'load';
 const draw = top => {
   const h = document.documentElement; h.lang = lang; h.dir = en() ? 'ltr' : 'rtl';
   const id = document.activeElement?.id;
-  const b = !window.HUB_API ? shell(empty(L('الخطوة الناقصة: ضع رابط Apps Script في ملف config.js.', 'One step left: put the Apps Script address in config.js.'))) : D ? (D.role === 'student' ? student() : staff()) : boot === 'load' ? `<p class="load">${L('جار التحميل…', 'Loading…')}</p>` : signIn();
-  const sx = $('gscr')?.scrollLeft; $('app').innerHTML = '<main>' + X(b) + '</main>'; if (sx && $('gscr')) $('gscr').scrollLeft = sx;
-  const c = document.querySelector('.tabs [aria-current=true]'); if (c) c.parentNode.scrollLeft = c.offsetLeft - c.parentNode.offsetLeft - 60;
+  const b = !window.HUB_API ? shell(empty(L('الخطوة الناقصة: ضع رابط Apps Script في ملف config.js.', 'One step left: put the Apps Script address in config.js.'))) : D ? (D.role === 'student' ? student() : staff()) : boot === 'load' ? sk('boot') : signIn();
+  const sx = $('gscr')?.scrollLeft, sy = $('side')?.scrollTop; $('app').innerHTML = '<main>' + X(b) + '</main>'; if (sx && $('gscr')) $('gscr').scrollLeft = sx; if (sy && $('side')) $('side').scrollTop = sy;
   if (top) scrollTo(0, 0); else if (id) $(id)?.focus({ preventScroll: true });
-  if ($('gbtn')) google_();
+  if ($('gbtn')) google_(); if (TR != null) tourDraw();
 };
 const mergeIn = r => { if (r.student && U.students) U.students = U.students.map(s => s.reg_no === r._key ? r.student : s); Object.keys(r).forEach(k => { if (!['student', '_key'].includes(k)) D[k] = r[k] }) };
-const leave = m => { token = null; store.set('token', null); store.set('me', null); D = null; G = null; boot = 'in'; Object.assign(U, { step: 1, d: {}, page: 'home', prev: null, done: '', students: null, compare: null, gv: '', rev: null, chg: null, glog: null, open: '', q: '', err: m || '' }); draw(1) };
+const leave = m => { if (UN) clearTimeout(UN.timer); UN = null; toastOff(); $('tour')?.remove(); TR = null; token = null; store.set('token', null); store.set('me', null); D = null; G = null; U.od = null; boot = 'in'; Object.assign(U, { step: 1, d: {}, page: 'home', prev: null, done: '', students: null, sp: null, sid: '', fq: '', seen: null, compare: null, gv: '', rev: null, chg: null, glog: null, open: '', q: '', err: m || '' }); draw(1) };
 const failed = x => { if (x.code === 'login' && D) return leave(errT(x)); if (x.code === 'suspended') return leave(errT(x)); toast(errT(x)) };
 const saved = () => toast(L('تم الحفظ.', 'Saved.'));
 const setD = d => { D = d; bellIn(); if (d.role === 'student') store.set('me', JSON.stringify(d)); else store.set('me', null) };
@@ -29,21 +28,22 @@ const google_ = async () => {
 const signed = async r => {
   boot = 'load'; draw();
   try { const x = await api('login', { credential: r.credential }); token = x.token; store.set('token', token); U.err = ''; setD(x.me); push.start().catch(() => { }) } catch (x) { boot = 'in'; U.err = errT(x) }
-  boot = 'in'; draw(1);
+  boot = 'in'; draw(1); tourMay();
 };
 
 const val = (id, z) => v(id, z);
 const A = {
-  ...askA,
+  ...askA, ...askWho, ...askPol,
   lang() { lang = en() ? 'ar' : 'en'; store.set('lang', lang); U.err = ''; if (store.get('ep')) push.remember(); draw() },
   tip(x, b) { const p = b.closest('h2').nextElementSibling; p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden) },
   again() { draw() },
-  async out() { await flushG(); P.m.clear(); await bellOut(); store.set('bell', null); await push.stop(); window.google?.accounts?.id?.disableAutoSelect?.(); leave() },
+  down(x) { $(x)?.scrollIntoView() },
+  async out() { await sendUn(); await flushG(); P.m.clear(); await bellOut(); store.set('bell', null); await push.stop(); window.google?.accounts?.id?.disableAutoSelect?.(); leave() },
   async refresh() { setD(await api('home')); draw() },
-  async tab(x) { if (P.m.size) await flushG(); if (x !== 'gr') G = null; U.tab = x; U.mt = ''; U.ctl = null; U.ci = null; U.prev = null; U.rev = null; U.chg = null; U.done = ''; U.err = ''; U.sure = ''; U.open = ''; draw(1); U.asks = null; U.opens = null; U.af = ''; if (x === 'ctl') return A.cload(); if (x === 'ask') return A.aload(); if (x === 'posts') { await A.refresh(); if (office()) { const r = await api('opens'); if (U.tab === 'posts') { U.opens = r; draw() } } return } if (x === 'stu' && !U.students) return A.loadStu(); if (x === 'gr') { await loadG(U.gk); return draw() } if (['dash', 'log', 'home', 'ex', 'bell'].includes(x)) return A.refresh() },
+  async tab(x) { if (P.m.size) await flushG(); if (x !== 'gr') G = null; U.tab = x; U.mt = ''; U.ctl = null; U.ci = null; U.prev = null; U.rev = null; U.chg = null; U.done = ''; U.err = ''; U.sure = ''; U.open = ''; draw(1); U.asks = null; U.opens = null; U.od = null; U.af = ''; if (x === 'ctl') return A.cload(); if (x === 'ask') return A.aload(); if (x === 'posts') { await A.refresh(); if (office()) { const r = await api('opens'); if (U.tab === 'posts') { U.opens = r; draw() } } return } if (x === 'stu' && !U.students) return A.loadStu(); if (x === 'gr') { await loadG(U.gk); return draw() } if (['dash', 'log', 'home', 'ex', 'bell'].includes(x)) return A.refresh() },
   async loadStu() { const r = await api('students'); U.students = r.students; if (U.tab === 'stu') draw() },
   /* student pages: the phone's back button returns to the tiles */
-  page(x) { if (x === 'home') { if (history.state?.p) return history.back(); U.page = 'home' } else { history.pushState({ p: x }, ''); U.page = x } U.open = ''; U.ak = ''; U.err = ''; U.sure = ''; wipe('q_'); draw(1); if (x === 'ann') bellRead(D.posts.filter(p => p.kind !== 'remind').map(p => p.id)); if (x === 'ask') bellRead(D.notices.filter(n => n.kind === 'answer').map(n => n.id)) },
+  page(x) { if (x === 'home') { if (history.state?.p) return history.back(); U.page = 'home' } else { history[history.state?.p ? 'replaceState' : 'pushState']({ p: x }, ''); U.page = x } U.open = ''; U.ak = ''; U.err = ''; U.sure = ''; wipe('q_'); draw(1); if (x === 'ann') bellRead(D.posts.filter(p => p.kind !== 'remind').map(p => p.id)); if (x === 'ask') bellRead(D.notices.filter(n => n.kind === 'answer').map(n => n.id)) },
   async push() { try { if (await push.start(true)) toast(L('تم تفعيل الإشعارات على هذا الجهاز.', 'Notifications are on for this device.')); else toast(L('لم يتم السماح بالإشعارات.', 'Notifications were not allowed.')) } catch (x) { if (x.code) throw x; console.warn(x); toast(L('هذا المتصفح لا يسمح بالإشعارات. جرّب Chrome.', 'This browser would not turn on notifications. Try Chrome.')) } draw() },
   nopush() { store.set('nopush', '1'); draw() },
   /* publishing */
@@ -62,10 +62,10 @@ const A = {
   async plsave() { const p = D.plan; mergeIn(await api('savePlan', { auto: !!val('pl_a', p.auto), topics: Object.fromEntries([6, 7, 11, 12].map(w => [w, val('pl_' + w, p.topics[w])])), syllabus: Array.from({ length: 15 }, (_, i) => val('pl_s' + i, p.syllabus[i] || '')) })); wipe('pl_'); draw(); saved() },
   /* Zoom, holidays */
   async zsave(id) { const z = D.zoom.list.find(x => x.id === id) || { day: '2', time: '18:00', who: '', link: '' }, i = 'z_' + (id || 'new'); mergeIn(await api('saveZoom', { id, day: val(i + '_y', z.day), time: val(i + '_t', z.time), who: val(i + '_w', z.who), link: val(i + '_l', z.link).trim() })); wipe(i); U.open = ''; draw(); saved() },
-  async zdel(id) { if (U.sure !== 'z' + id) { U.sure = 'z' + id; return draw() } U.sure = ''; mergeIn(await api('saveZoom', { id, remove: true })); draw(); saved() },
+  zdel(id) { return drop({ a: 'saveZoom', q: { id, remove: true }, done: mergeIn, hide() { const l = D.zoom.list; D.zoom.list = l.filter(x => x.id !== id); U.open = ''; return () => { D.zoom.list = l } } }) },
   async zset() { mergeIn(await api('saveZoom', { settings: true, on: !!val('zo_n', D.zoom.on), from: val('zo_f', D.zoom.from) })); wipe('zo_'); draw(); saved() },
   async hadd() { mergeIn(await api('saveHoliday', { date: val('h_d'), name: val('h_n') })); wipe('h_'); draw(); saved() },
-  async hdel(date) { mergeIn(await api('saveHoliday', { date, remove: true })); draw(); saved() },
+  hdel(date) { return drop({ a: 'saveHoliday', q: { date, remove: true }, done: mergeIn, hide: cutD('holidays', x => x.date === date) }) },
   /* marks */
   async gcls(x) { await flushG(); U.gk = x; delete U.d.gcl; await loadG(x); draw(); $('gsec')?.scrollIntoView() },
   async gver(x) { await flushG(); U.gv = x; draw() },
@@ -123,7 +123,7 @@ const A = {
   },
   regback() { U.step = 1; U.err = ''; draw(1) },
   async regok() {
-    try { setD(await api('register', { name: val('rn'), reg_no: val('ri'), college: val('rc', 'eng'), class: val('rl') })); U.err = ''; U.step = 1; if (D.student) toast(L('تم التسجيل.', 'You are registered.')) }
+    try { setD(await api('register', { name: val('rn'), reg_no: val('ri'), college: val('rc', 'eng'), class: val('rl') })); U.err = ''; U.step = 1; if (D.student) toast(L('تم التسجيل.', 'You are registered.')); setTimeout(tourMay, 300) }
     catch (x) { if (['login', 'suspended'].includes(x.code)) throw x; U.err = errT(x); if (!['net', 'busy', 'server'].includes(x.code)) U.step = 1 }
     draw(1);
   },
@@ -146,15 +146,22 @@ const A = {
     const o = D.other.find(x => x.id === id) || { teacher: '', course: '', day: '0', slot: '0', room: '' }, i = 'o_' + (id || 'new') + '_';
     mergeIn(await api('saveOther', { id, teacher: val(i + 'w', o.teacher), course: val(i + 'c', o.course), day: val(i + 'y', o.day), slot: val(i + 's', o.slot), room: val(i + 'r', o.room) })); wipe(i); U.open = ''; draw(); saved();
   },
-  async odel(id) { if (U.sure !== 'o' + id) { U.sure = 'o' + id; return draw() } U.sure = ''; mergeIn(await api('saveOther', { id, remove: true })); U.open = ''; draw(); toast(L('تم الحذف.', 'Deleted.')) },
-  async mdel(id) { if (U.sure !== 'm' + id) { U.sure = 'm' + id; return draw() } U.sure = ''; U.mt = ''; mergeIn(await api('deleteMeeting', { id })); draw(); toast(L('تم الحذف.', 'Deleted.')) },
+  odel(id) { return drop({ a: 'saveOther', q: { id, remove: true }, done: mergeIn, hide: cutD('other', x => x.id === id) }) },
+  mdel(id) { if (U.sure !== 'm' + id) { U.sure = 'm' + id; return draw() } U.sure = ''; U.mt = ''; return drop({ a: 'deleteMeeting', q: { id }, done: mergeIn, hide: cutD('meetings', x => x.id === id) }) },
   /* students */
   async ssave(k) {
-    const s = U.students.find(x => x.reg_no === k), i = 's' + k + '_';
+    const s = U.tab === 'who' ? U.sp.student : U.students.find(x => x.reg_no === k), i = 's' + k + '_';
     const r = await api('saveStudent', { key: k, name: val(i + 'n', s.name), reg_no: val(i + 'i', s.reg_no), email: val(i + 'e', s.email), class: val(i + 'c', s.class), section: val(i + 'x', s.section), flag: val(i + 'f', s.flag) });
-    mergeIn({ ...r, _key: k }); wipe(i); U.open = ''; draw(); saved();
+    mergeIn({ ...r, _key: k }); wipe(i); U.open = ''; if (U.tab === 'who') { U.sid = r.student.reg_no; U.seen = (U.seen || []).map(x => x === k ? U.sid : x); await A.whoget() } draw(); saved();
   },
-  async sdel(k) { if (U.sure !== 'd' + k) { U.sure = 'd' + k; return draw() } U.sure = ''; const r = await api('removeStudent', { key: k }); D.count = r.count; U.students = U.students.filter(s => s.reg_no !== k); draw(); toast(L('تم الحذف، ويستطيع الطالب التسجيل من جديد.', 'Removed. The student can register again.')) },
+  sdel(k) {
+    if (U.sure !== 'd' + k) { U.sure = 'd' + k; return draw() } U.sure = '';
+    const s = U.tab === 'who' ? U.sp.student : U.students.find(x => x.reg_no === k), c = s.college + ':' + s.class;
+    return drop({ text: L(`تم حذف تسجيل ${s.name}.`, `Registration of ${s.name} removed.`), a: 'removeStudent', q: { key: k }, done: r => { D.count = r.count; if (U.students) U.students = U.students.filter(x => x.reg_no !== k) }, hide() {
+      const l = U.students, sp = U.sp, who = U.tab === 'who', open = U.open; if (l) U.students = l.filter(x => x.reg_no !== k); D.count[c]--; U.open = ''; if (who) { U.tab = 'find'; U.sp = null }
+      return () => { if (l) U.students = l; D.count[c]++; if (who && U.tab === 'find') { U.tab = 'who'; U.sid = k; U.sp = sp; U.open = open } };
+    } });
+  },
   async smove(k) {
     if (!k && U.sure !== 'mv') { U.sure = 'mv'; return draw() } U.sure = '';
     const r = await api('moveClass', { list: U.compare.diff.filter(x => k ? x.reg_no === k : !x.why).map(x => ({ r: x.reg_no, to: x.to })) });
@@ -192,7 +199,7 @@ let working = false;
 document.addEventListener('click', async e => {
   const s = e.target.closest('summary'); if (s) { const d = s.parentNode; if (d.dataset.o === 'prog') { U.prog = d.open ? false : true; return } if (d.dataset.o) { e.preventDefault(); if (/^bn_/.test(d.dataset.o) && !d.open) bellRead([d.dataset.o.slice(3)]); U.open = d.open ? '' : d.dataset.o; U.sure = ''; draw() } return }
   const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); if (working && b.dataset.a !== 'tip') return;
-  if (!['reqmove', 'mdel', 'sdel', 'zdel', 'gsub', 'gall', 'gtake', 'gappr', 'gret', 'odel', 'smove', 'aoffx', 'arev', 'amiss', 'arvo', 'aerase'].includes(b.dataset.a)) U.sure = '';
+  if (!['reqmove', 'mdel', 'sdel', 'gsub', 'gall', 'gtake', 'gappr', 'gret', 'smove', 'aoffx', 'arev', 'amiss', 'arvo', 'aerase'].includes(b.dataset.a)) U.sure = '';
   return run_(() => A[b.dataset.a](b.dataset.v, b));
 });
 const run_ = async fn => {
@@ -208,7 +215,7 @@ document.addEventListener('paste', e => {
   paintG(); toast(L(`تم لصق ${ok}${no ? `، ورُفض ${no}` : ''}. راجع الترتيب مع الأسماء.`, `Pasted ${ok}${no ? `، rejected ${no}` : ''}. Check the order against the names.`));
 });
 addEventListener('beforeunload', e => { if (P.m.size) e.preventDefault() });
-document.addEventListener('input', e => { const t = e.target; if (!t.id || t.dataset.g) return; if (t.dataset.sum) setTimeout(() => { $('csum').textContent = U.ctl.rows.reduce((n, r) => n + (Number(v('cp_' + r.key, r.papers)) || 0), 0) }); if (t.id === 'q') { U.q = t.value; $('sl').innerHTML = X(stuList()); return } U.d[t.id] = t.type === 'checkbox' ? t.checked : t.value });
+document.addEventListener('input', e => { const t = e.target; if (!t.id || t.dataset.g) return; if (t.dataset.sum) setTimeout(() => { $('csum').textContent = U.ctl.rows.reduce((n, r) => n + (Number(v('cp_' + r.key, r.papers)) || 0), 0) }); if (t.id === 'fq') { U.fq = t.value; $('fl').innerHTML = X(srchL()); return } if (t.id === 'q') { U.q = t.value; $('sl').innerHTML = X(stuList()); return } U.d[t.id] = t.type === 'checkbox' ? t.checked : t.value });
 document.addEventListener('change', e => { if (e.target.dataset.off) { const k = e.target.dataset.off; BL.off = e.target.checked ? BL.off.filter(x => x !== k) : [...BL.off, k]; bellSave(); return draw() } if (e.target.dataset.step) { const [k, st, item] = e.target.dataset.step.split('|'), on = e.target.checked; return void (working ? draw() : run_(() => A.cstep(k, st, on, { item }))) } if (e.target.dataset.g) { const t = e.target, s = G.rows.find(x => x.r === t.dataset.r2), m = putG(s, t.dataset.g, t.value); if (m) toast(m); t.value = boxV(s, t.dataset.g); return paintG() } if (e.target.dataset.r === 'gc') { const k = e.target.value; return void run_(() => A.gcls(k)) } if ('r' in e.target.dataset) { const t = e.target; if (t.id === 'rc') delete U.d.rl; if (t.id === 'pm') delete U.d.pd; if (t.dataset.r === 'ex') delete U.d[t.id.replace(/_m$/, '_d')]; if (/^a.*_t$/.test(t.id)) wipe(t.id.replace(/t$/, 'p')); draw() } });
 
 (async () => {
@@ -216,7 +223,7 @@ document.addEventListener('change', e => { if (e.target.dataset.off) { const k =
   try { const m = JSON.parse(store.get('me')); if (token && m?.student && m.posts && m.asks) { D = m; bellIn() } } catch { }
   if (!token) boot = 'in';
   draw();
-  if (token && window.HUB_API) try { setD(await api('home')); draw(); push.start().catch(() => { }) } catch (x) { if (['login', 'suspended'].includes(x.code)) leave(x.code === 'suspended' ? errT(x) : ''); else if (!D) { $('app').innerHTML = `<main><div class="load"><p>${errT(x)}</p><div class="bt" style="justify-content:center">${B('reload', L('حاول مرة أخرى', 'Try again'), '', 'go')}</div></div></main>` } else toast(errT(x)) }
+  if (token && window.HUB_API) try { setD(await api('home')); draw(); tourMay(); push.start().catch(() => { }) } catch (x) { if (['login', 'suspended'].includes(x.code)) leave(x.code === 'suspended' ? errT(x) : ''); else if (!D) { $('app').innerHTML = `<main><div class="load"><p>${errT(x)}</p><div class="bt" style="justify-content:center">${B('reload', L('حاول مرة أخرى', 'Try again'), '', 'go')}</div></div></main>` } else toast(errT(x)) }
 })();
 A.reload = () => location.reload();
 addEventListener('popstate', () => { if (D?.role === 'student' && U.page !== 'home') { U.page = 'home'; U.open = ''; draw(1) } });

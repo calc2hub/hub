@@ -128,7 +128,7 @@ const segG = o => `<div class="seg" style="margin-bottom:12px">${o.map(([a, b]) 
 const flagT = f => FL[f] ? ` (${L(...FL[f])})` : '';
 const stLine = () => gBad ? `<b class="bad">${gBad}</b>` : gBusy ? L('جار الحفظ…', 'Saving…') : P.m.size ? L('لم يحفظ بعد', 'Not saved yet') : L('كل الدرجات محفوظة.', 'All marks are saved.');
 const gradesV = () => {
-  if (!G) return `<p class="load">${L('جار التحميل…', 'Loading…')}</p>`;
+  if (!G) return sk('table');
   const co = sheetCo(); if (!G.classes.length) return empty(L('لا توجد فصول معتمدة لك بعد.', 'You have no approved classes yet.'));
   const cs = gCols(), k = G.key, ap = G.state[k] === 'approved', mine = mineC();
   const inG = (s, c, x = '') => `<input id="g_${s.r}_${c}" data-g="${c}" data-r2="${s.r}" value="${esc(boxV(s, c))}" autocomplete="off" aria-label="${cn2(c)}، ${esc(sName(s))}" ${x}>`;
