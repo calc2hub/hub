@@ -81,6 +81,23 @@ const ERR = {
   ctl_order: ['أكد استلام الأوراق أولًا، أو ألغِ الخطوات التالية لها.', 'Confirm receiving the papers first, or untick the later steps.'],
   ctl_done: ['أكد المنسق استلام الأوراق، فلا يمكن التعديل.', 'The coordinator confirmed the return, so this can no longer change.'],
   over: ['لا يمكن: توجد درجات مرصودة أكبر من الحد الجديد. عدد الطلاب: ', 'Not possible: some marks are above the new maximum. Students: '],
+  ask_off: ['هذا النوع من الطلبات متوقف حاليًا.', 'This kind of request is switched off for now.'],
+  ask_nodate: ['لم يحدد موعد هذا الامتحان بعد.', 'This exam has no date yet.'],
+  ask_early: ['يفتح الطلب قبل الامتحان بأسبوع.', 'This opens one week before the exam.'],
+  ask_late: ['انتهت مدة الطلب. توجه إلى مكتب المنسق.', 'The time for this request has passed. See the coordinator in the office.'],
+  ask_one: ['قدمت طلبًا لهذا الامتحان من قبل. لأي اعتراض توجه إلى مكتب المنسق.', 'You have already sent a request for this exam. For an objection, see the coordinator in the office.'],
+  ask_closed: ['المراجعة غير متاحة لهذا الامتحان الآن.', 'Reviews are not open for this exam now.'],
+  ask_two: ['استخدمت فرصتيك هذا الترم.', 'You have used both chances this term.'],
+  ask_open: ['يوجد طلب مفتوح بالفعل.', 'There is already an open request.'],
+  ask_subj: ['اكتب اسم المادتين.', 'Write both subjects.'],
+  ask_slots: ['المواعيد الثلاثة يجب أن تكون مختلفة، ومنها موعد هذا الامتحان.', 'The three times must be different, including the time of this exam.'],
+  ask_q: ['اكتب رقم السؤال.', 'Write the question number.'],
+  ask_agree: ['وافق أولًا على أن الدرجة قد تزيد أو تنقص.', 'First agree that the mark may go up or down.'],
+  ask_who: ['لا يوجد طالب بهذا الرقم.', 'No student has this number.'],
+  ask_sat: ['للطالب درجة مرصودة في هذا الامتحان. القبول من المنسق فقط.', 'This student already has a mark for this exam. Only the coordinator can accept it.'],
+  mk_limit: ['الموعد بعد آخر يوم مسموح: ', 'That is after the last day allowed: '],
+  mk_clash: ['للطالب امتحان Calculus II آخر في نفس الوقت: ', 'This student has another Calculus II exam at that time: '],
+  mk_open: ['طلاب لهم امتحان بديل لم تُرصد درجته: ', 'Students with a make-up exam that has no mark yet: '],
   no_official: ['الصق الكشف الرسمي أولًا في تبويب Official داخل ملف Google Sheet.', 'First paste the official list into the Official tab of the Google Sheet.'],
 };
 const errT = x => { const e = ERR[x.code] || ERR.server; return L(...e) + (x.info || '') };
@@ -88,7 +105,7 @@ const errT = x => { const e = ERR[x.code] || ERR.server; return L(...e) + (x.inf
 /* The body goes as plain text on purpose: Apps Script cannot answer the extra check browsers send before JSON. */
 async function api(a, q = {}) {
   /* reading is safe to repeat, so a busy moment is retried quietly */
-  if (['home', 'config', 'look', 'students', 'marks', 'marksLog', 'control'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
+  if (['home', 'config', 'look', 'students', 'marks', 'marksLog', 'control', 'asks', 'opens', 'bell'].includes(a)) for (let i = 0; i < 3; i++) { try { return await ask(a, q) } catch (x) { if (x.code !== 'net' || !navigator.onLine) throw x } await new Promise(r => setTimeout(r, 700 + Math.random() * 1800)) }
   return ask(a, q);
 }
 async function ask(a, q) {

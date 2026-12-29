@@ -12,6 +12,6 @@ self.addEventListener('push', e => e.waitUntil((async () => {
     const r = await (await fetch(HUB_API, { method: 'POST', body: JSON.stringify({ a: 'news', t: me.token }), signal: c.signal })).json();
     if (r.ok && r.data.id) n = { id: r.data.id, text: (r.data.urgent ? (en ? 'Urgent: ' : 'عاجل: ') : '') + (en ? r.data.en : r.data.ar) };
   } catch { }
-  return self.registration.showNotification('Calculus II Hub', { body: n.text, tag: n.id, icon: 'icon-192.png', dir: 'auto' });
+  return self.registration.showNotification('Calculus II Hub', { body: n.text, tag: n.id, renotify: true, icon: 'icon-192.png', dir: 'auto' });
 })()));
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => l[0] ? l[0].focus().then(w => w.postMessage('refresh')) : self.clients.openWindow('./'))) });

@@ -8,15 +8,16 @@ let gTimer, gBusy = null, gBad = '';
 const sheetCo = () => office();
 const keyOf = (s, c) => `${s.col}:${secC(c) ? s.sec || s.cls : s.cls}:${c}`;
 const isSub = k => G.state[k] === 'submitted' || G.state[k] === 'again';
-const subOf = (s, c) => isSub(keyOf(s, c));
+const waitX = (s, c) => !!s.ex?.[c] && !s.m[c];   // a make-up exam is still to come, so the blank is not an absence
+const subOf = (s, c) => isSub(keyOf(s, c)) && !waitX(s, c);
 const appr = s => G.state[s.col + ':' + s.cls] === 'approved';
 const ver = () => sheetCo() ? U.gv || 'co' : 'le';
 const calcS = s => Marks.calc(G.rules, s, ver(), subOf);
-const ownG = (s, c) => Marks.SUMS[c] ? sheetCo() && ver() === 'co' && can('gedit') && !appr(s) && Marks.SUMS[c].every(x => subOf(s, x)) : !E6.includes(c) ? false : sheetCo() ? ver() === 'co' && can('gedit') && subOf(s, c) && !appr(s) : ver() === 'le' && can('grade') && !appr(s) && !subOf(s, c) && (secC(c) && G.state[keyOf(s, c)] !== 'review' ? G.sec && (s.sec || s.cls) === gL() : G.lec && s.cls === gL());
+const ownG = (s, c) => Marks.SUMS[c] ? sheetCo() && ver() === 'co' && can('gedit') && !appr(s) && Marks.SUMS[c].every(x => subOf(s, x)) : !E6.includes(c) ? false : sheetCo() ? ver() === 'co' && can('gedit') && subOf(s, c) && !appr(s) : ver() === 'le' && can('grade') && !appr(s) && !subOf(s, c) && !(isSub(keyOf(s, c)) && s.ex[c].d > D.today) && (secC(c) && G.state[keyOf(s, c)] !== 'review' ? G.sec && (s.sec || s.cls) === gL() : G.lec && s.cls === gL());
 /* while the coordinator has returned the whole sheet, weeks 6 and 11 belong to the lecturer too */
 const inRev = c => G.state[G.key + ':' + c] === 'review', colMine = c => secC(c) && !inRev(c) ? G.sec : G.lec, revK = k => E6.some(c => G.state[k + ':' + c] === 'review');
 const untilT = k => D.gstate?.[k + ':until'] || '';
-const ownA = (s, c) => !sheetCo() && can('grade') && !appr(s) && (c === 'abs_sec' ? G.sec && (s.sec || s.cls) === gL() && !subOf(s, 'w11') : G.lec && s.cls === gL() && !subOf(s, 'w12'));
+const ownA = (s, c) => !sheetCo() && can('grade') && !appr(s) && (c === 'abs_sec' ? G.sec && (s.sec || s.cls) === gL() && !isSub(keyOf(s, 'w11')) : G.lec && s.cls === gL() && !isSub(keyOf(s, 'w12')));
 const gL = () => G.key.split(':')[1], gC = () => G.key.split(':')[0];
 const lecOpen = s => !appr(s) && ['w7', 'w12', 'cw', 'fin'].some(c => !subOf(s, c));
 const gCols = () => GC.map(x => x[0]).filter(c => sheetCo() ? !c.startsWith('abs_') && (ver() === 'co' || c !== 'fix') : G.lec ? !['dif', 'fix', ].includes(c) : secC(c) || c === 'abs_sec' || c === 'abT');
@@ -51,8 +52,9 @@ const cell = (s, c, q) => {
   if (c.startsWith('abs_')) return s[c] === '' ? '–' : lt(s[c] + '%');
   return x == null ? '–' : c === 'dif' ? lt((x > 0 ? '+' : '') + x + '%') : lt(x);
 };
-const plain = (s, c) => Marks.gone(s, c, ver(), subOf) ? (c === 'cw' ? lt(0) : `<span class="dim">${L('غائب', 'Absent')}</span>`) : Marks.val(s, c, ver()) === '' ? '–' : lt(Marks.val(s, c, ver()));
-const orig = (s, c) => { const o = sheetCo() && ver() === 'co' && s.co[c]; if (!o) return ''; const l = Marks.now(G.rules, s, c, 'le', subOf), z = o.b !== undefined && o.b !== l; return note1(L('المحاضر: ', 'Lecturer: ') + esc(l || L('فارغ', 'blank')) + (z ? L(' (تغيرت)', ' (changed)') : ''), z) };
+const exNote = (s, c) => note1(L('بعذر، الامتحان ', 'Excused, exam on ') + fd(s.ex[c].d, { day: 'numeric', month: 'short' }));
+const plain = (s, c) => waitX(s, c) ? exNote(s, c) : Marks.gone(s, c, ver(), subOf) ? (c === 'cw' ? lt(0) : `<span class="dim">${L('غائب', 'Absent')}</span>`) : Marks.val(s, c, ver()) === '' ? '–' : lt(Marks.val(s, c, ver()));
+const orig = (s, c) => { if (!sheetCo() && waitX(s, c)) return exNote(s, c); const o = sheetCo() && ver() === 'co' && s.co[c]; if (!o) return ''; const l = Marks.now(G.rules, s, c, 'le', subOf), z = o.b !== undefined && o.b !== l; return note1(L('المحاضر: ', 'Lecturer: ') + esc(l || L('فارغ', 'blank')) + (z ? L(' (تغيرت)', ' (changed)') : ''), z) };
 /* what the box shows: the text waiting to be saved, or the saved value. Teachers edit the raw mark, before grace marks */
 const boxV = (s, c) => { const w = P.m.get(s.r + '|' + c); return w !== undefined ? w : E6.includes(c) || Marks.SUMS[c] ? sheetCo() ? Marks.now(G.rules, s, c, 'co', subOf) : s.m[c] : s[c] ?? '' };
 const avg = c => { const a = G.rows.map(s => c === 'abT' ? absT(s) : c.startsWith('abs_') ? Marks.num(s[c]) : ['t1', 't2', 'tot', 'dif'].includes(c) ? calcS(s)[c] : E6.includes(c) ? Marks.num(Marks.val(s, c, ver())) : null).filter(x => typeof x === 'number'); return a.length ? lt(Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 + (c === 'dif' || c.startsWith('ab') ? '%' : '')) : '–' };
@@ -83,7 +85,7 @@ const reviewV = () => {
   if (!can('gedit')) return ''; const n = readyK().length;
   if (!U.rev) return n ? `<div class="bt" style="margin-top:12px">${B('grev', L(`اعتماد الفصول الجاهزة (${n})`, `Approve ready classes (${n})`), '', 'sm go')}</div>` : '';
   const c = U.rev.filter(revOn).length;
-  return `<div class="box" id="grv" style="margin-top:12px"><b>${L('اعتماد الفصول الجاهزة', 'Approve ready classes')}</b><p>${L('الفصل الذي ما زال فيه تقليل فرق أو رأفة أو رفع تقدير لم يطبق غير محدد. راجعه، أو حدده لاعتماده كما هو.', 'A class that still has a gap to close, or grace or a grade lift to give, is not ticked. Check it, or tick it to approve it as it is.')}</p><div class="scroll"><table><thead><tr><th>${L('الفصل', 'Class')}</th><th>${L('الطلاب', 'Students')}</th><th>${L('راسب', 'Fail')}</th><th>${lt('I')}</th><th>${L('فرق يمكن تقليله', 'Gap to close')}</th><th>${L('رأفة أو رفع تقدير', 'Grace or grade lift')}</th><th>${L('فرق لا يغير التقدير', 'Gap, same grade')}</th><th>${L('للمراجعة', 'For review')}</th></tr></thead><tbody>${U.rev.map(x => `<tr><td><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="rv_${x.key}" data-r="rv" ${revOn(x) ? 'checked' : ''}><span>${col(x.key.split(':')[0]).split(' (')[0]} ${esc(x.key.split(':')[1])}</span></label></td>${[x.n, x.fail, x.inc].map(y => `<td>${y}</td>`).join('')}${[x.close, x.can].map(y => `<td>${y ? `<b class="bad">${y}</b>` : 0}</td>`).join('')}<td>${x.gap - x.close}</td><td>${x.look || 0}</td></tr>`).join('')}</tbody></table></div><div class="bt">${B('gappall', L(`اعتماد المحدد (${c})`, `Approve ticked (${c})`), '', 'sm go', c ? '' : 'disabled')}${B('grevx', L('إغلاق', 'Close'), '', 'sm')}</div></div>`;
+  return (n > U.rev.length ? `<p class="box" style="margin-top:12px">${L(`فصول تنتظر درجة امتحان بديل: ${n - U.rev.length}`, `Classes waiting for a make-up mark: ${n - U.rev.length}`)}</p>` : '') + `<div class="box" id="grv" style="margin-top:12px"><b>${L('اعتماد الفصول الجاهزة', 'Approve ready classes')}</b><p>${L('الفصل الذي ما زال فيه تقليل فرق أو رأفة أو رفع تقدير لم يطبق غير محدد. راجعه، أو حدده لاعتماده كما هو.', 'A class that still has a gap to close, or grace or a grade lift to give, is not ticked. Check it, or tick it to approve it as it is.')}</p><div class="scroll"><table><thead><tr><th>${L('الفصل', 'Class')}</th><th>${L('الطلاب', 'Students')}</th><th>${L('راسب', 'Fail')}</th><th>${lt('I')}</th><th>${L('فرق يمكن تقليله', 'Gap to close')}</th><th>${L('رأفة أو رفع تقدير', 'Grace or grade lift')}</th><th>${L('فرق لا يغير التقدير', 'Gap, same grade')}</th><th>${L('للمراجعة', 'For review')}</th></tr></thead><tbody>${U.rev.map(x => `<tr><td><label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="rv_${x.key}" data-r="rv" ${revOn(x) ? 'checked' : ''}><span>${col(x.key.split(':')[0]).split(' (')[0]} ${esc(x.key.split(':')[1])}</span></label></td>${[x.n, x.fail, x.inc].map(y => `<td>${y}</td>`).join('')}${[x.close, x.can].map(y => `<td>${y ? `<b class="bad">${y}</b>` : 0}</td>`).join('')}<td>${x.gap - x.close}</td><td>${x.look || 0}</td></tr>`).join('')}</tbody></table></div><div class="bt">${B('gappall', L(`اعتماد المحدد (${c})`, `Approve ticked (${c})`), '', 'sm go', c ? '' : 'disabled')}${B('grevx', L('إغلاق', 'Close'), '', 'sm')}</div></div>`;
 };
 /* one level of strictness for a whole college, chosen after seeing the grades before and after */
 const LVN = () => [L('متساهل', 'Lenient'), L('متوسط', 'Medium'), L('متشدد', 'Strict')];
@@ -152,7 +154,7 @@ const gradesV = () => {
 };
 /* submitting: blanks are counted here, so asking about them needs no trip to the server */
 const colRows = c => G.rows.filter(s => (secC(c) ? s.sec || s.cls : s.cls) === gL() && (!inRev(c) || s.cls === gL()));
-const blankN = c => colRows(c).filter(s => s.m[c] === '').length;
+const blankN = c => colRows(c).filter(s => s.m[c] === '' && !waitX(s, c)).length;
 const filled = cs => cs.filter(c => !isSub(G.key + ':' + c) && (inRev(c) || colRows(c).some(s => s.m[c] !== '')));
 /* grace marks close with the lecturer's last column, so say so while they can still be used */
 const lostGrace = cs => G.lec && can('grade') && cs.some(c => !secC(c)) && ['w7', 'w12', 'cw', 'fin'].every(c => cs.includes(c) || isSub(G.key + ':' + c)) ? G.rows.filter(s => s.cls === gL() && graceOf(s)).length : 0;

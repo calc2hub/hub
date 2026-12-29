@@ -13,7 +13,7 @@ const mergeIn = r => { if (r.student && U.students) U.students = U.students.map(
 const leave = m => { token = null; store.set('token', null); store.set('me', null); D = null; G = null; boot = 'in'; Object.assign(U, { step: 1, d: {}, page: 'home', prev: null, done: '', students: null, compare: null, gv: '', rev: null, chg: null, glog: null, open: '', q: '', err: m || '' }); draw(1) };
 const failed = x => { if (x.code === 'login' && D) return leave(errT(x)); if (x.code === 'suspended') return leave(errT(x)); toast(errT(x)) };
 const saved = () => toast(L('تم الحفظ.', 'Saved.'));
-const setD = d => { D = d; if (d.role === 'student') store.set('me', JSON.stringify(d)); else store.set('me', null) };
+const setD = d => { D = d; bellIn(); if (d.role === 'student') store.set('me', JSON.stringify(d)); else store.set('me', null) };
 
 /* Google's own button. The credential goes straight to our server, which checks it with Google. */
 let gsi, client;
@@ -34,15 +34,16 @@ const signed = async r => {
 
 const val = (id, z) => v(id, z);
 const A = {
+  ...askA,
   lang() { lang = en() ? 'ar' : 'en'; store.set('lang', lang); U.err = ''; if (store.get('ep')) push.remember(); draw() },
   tip(x, b) { const p = b.closest('h2').nextElementSibling; p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden) },
   again() { draw() },
-  async out() { await flushG(); P.m.clear(); await push.stop(); window.google?.accounts?.id?.disableAutoSelect?.(); leave() },
+  async out() { await flushG(); P.m.clear(); await bellOut(); store.set('bell', null); await push.stop(); window.google?.accounts?.id?.disableAutoSelect?.(); leave() },
   async refresh() { setD(await api('home')); draw() },
-  async tab(x) { if (P.m.size) await flushG(); if (x !== 'gr') G = null; U.tab = x; U.mt = ''; U.ctl = null; U.ci = null; U.prev = null; U.rev = null; U.chg = null; U.done = ''; U.err = ''; U.sure = ''; U.open = ''; draw(1); if (x === 'ctl') return A.cload(); if (x === 'stu' && !U.students) return A.loadStu(); if (x === 'gr') { await loadG(U.gk); return draw() } if (['dash', 'log', 'home', 'posts', 'ex'].includes(x)) return A.refresh() },
+  async tab(x) { if (P.m.size) await flushG(); if (x !== 'gr') G = null; U.tab = x; U.mt = ''; U.ctl = null; U.ci = null; U.prev = null; U.rev = null; U.chg = null; U.done = ''; U.err = ''; U.sure = ''; U.open = ''; draw(1); U.asks = null; U.opens = null; U.af = ''; if (x === 'ctl') return A.cload(); if (x === 'ask') return A.aload(); if (x === 'posts') { await A.refresh(); if (office()) { const r = await api('opens'); if (U.tab === 'posts') { U.opens = r; draw() } } return } if (x === 'stu' && !U.students) return A.loadStu(); if (x === 'gr') { await loadG(U.gk); return draw() } if (['dash', 'log', 'home', 'ex', 'bell'].includes(x)) return A.refresh() },
   async loadStu() { const r = await api('students'); U.students = r.students; if (U.tab === 'stu') draw() },
   /* student pages: the phone's back button returns to the tiles */
-  page(x) { if (x === 'home') { if (history.state?.p) return history.back(); U.page = 'home' } else { history.pushState({ p: x }, ''); U.page = x } U.open = ''; draw(1); if (x === 'ann') store.set('read', JSON.stringify(D.posts.map(p => p.id))) },
+  page(x) { if (x === 'home') { if (history.state?.p) return history.back(); U.page = 'home' } else { history.pushState({ p: x }, ''); U.page = x } U.open = ''; U.ak = ''; U.err = ''; U.sure = ''; wipe('q_'); draw(1); if (x === 'ann') bellRead(D.posts.filter(p => p.kind !== 'remind').map(p => p.id)); if (x === 'ask') bellRead(D.notices.filter(n => n.kind === 'answer').map(n => n.id)) },
   async push() { try { if (await push.start(true)) toast(L('تم تفعيل الإشعارات على هذا الجهاز.', 'Notifications are on for this device.')); else toast(L('لم يتم السماح بالإشعارات.', 'Notifications were not allowed.')) } catch (x) { if (x.code) throw x; console.warn(x); toast(L('هذا المتصفح لا يسمح بالإشعارات. جرّب Chrome.', 'This browser would not turn on notifications. Try Chrome.')) } draw() },
   nopush() { store.set('nopush', '1'); draw() },
   /* publishing */
@@ -189,9 +190,9 @@ const paper = (html, name) => {
 };
 let working = false;
 document.addEventListener('click', async e => {
-  const s = e.target.closest('summary'); if (s) { const d = s.parentNode; if (d.dataset.o === 'prog') { U.prog = d.open ? false : true; return } if (d.dataset.o) { e.preventDefault(); U.open = d.open ? '' : d.dataset.o; U.sure = ''; draw() } return }
+  const s = e.target.closest('summary'); if (s) { const d = s.parentNode; if (d.dataset.o === 'prog') { U.prog = d.open ? false : true; return } if (d.dataset.o) { e.preventDefault(); if (/^bn_/.test(d.dataset.o) && !d.open) bellRead([d.dataset.o.slice(3)]); U.open = d.open ? '' : d.dataset.o; U.sure = ''; draw() } return }
   const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); if (working && b.dataset.a !== 'tip') return;
-  if (!['reqmove', 'mdel', 'sdel', 'zdel', 'gsub', 'gall', 'gtake', 'gappr', 'gret', 'odel', 'smove'].includes(b.dataset.a)) U.sure = '';
+  if (!['reqmove', 'mdel', 'sdel', 'zdel', 'gsub', 'gall', 'gtake', 'gappr', 'gret', 'odel', 'smove', 'aoffx', 'arev', 'amiss', 'arvo', 'aerase'].includes(b.dataset.a)) U.sure = '';
   return run_(() => A[b.dataset.a](b.dataset.v, b));
 });
 const run_ = async fn => {
@@ -208,11 +209,11 @@ document.addEventListener('paste', e => {
 });
 addEventListener('beforeunload', e => { if (P.m.size) e.preventDefault() });
 document.addEventListener('input', e => { const t = e.target; if (!t.id || t.dataset.g) return; if (t.dataset.sum) setTimeout(() => { $('csum').textContent = U.ctl.rows.reduce((n, r) => n + (Number(v('cp_' + r.key, r.papers)) || 0), 0) }); if (t.id === 'q') { U.q = t.value; $('sl').innerHTML = X(stuList()); return } U.d[t.id] = t.type === 'checkbox' ? t.checked : t.value });
-document.addEventListener('change', e => { if (e.target.dataset.step) { const [k, st, item] = e.target.dataset.step.split('|'), on = e.target.checked; return void (working ? draw() : run_(() => A.cstep(k, st, on, { item }))) } if (e.target.dataset.g) { const t = e.target, s = G.rows.find(x => x.r === t.dataset.r2), m = putG(s, t.dataset.g, t.value); if (m) toast(m); t.value = boxV(s, t.dataset.g); return paintG() } if (e.target.dataset.r === 'gc') { const k = e.target.value; return void run_(() => A.gcls(k)) } if ('r' in e.target.dataset) { const t = e.target; if (t.id === 'rc') delete U.d.rl; if (t.id === 'pm') delete U.d.pd; if (t.dataset.r === 'ex') delete U.d[t.id.replace(/_m$/, '_d')]; if (/^a.*_t$/.test(t.id)) wipe(t.id.replace(/t$/, 'p')); draw() } });
+document.addEventListener('change', e => { if (e.target.dataset.off) { const k = e.target.dataset.off; BL.off = e.target.checked ? BL.off.filter(x => x !== k) : [...BL.off, k]; bellSave(); return draw() } if (e.target.dataset.step) { const [k, st, item] = e.target.dataset.step.split('|'), on = e.target.checked; return void (working ? draw() : run_(() => A.cstep(k, st, on, { item }))) } if (e.target.dataset.g) { const t = e.target, s = G.rows.find(x => x.r === t.dataset.r2), m = putG(s, t.dataset.g, t.value); if (m) toast(m); t.value = boxV(s, t.dataset.g); return paintG() } if (e.target.dataset.r === 'gc') { const k = e.target.value; return void run_(() => A.gcls(k)) } if ('r' in e.target.dataset) { const t = e.target; if (t.id === 'rc') delete U.d.rl; if (t.id === 'pm') delete U.d.pd; if (t.dataset.r === 'ex') delete U.d[t.id.replace(/_m$/, '_d')]; if (/^a.*_t$/.test(t.id)) wipe(t.id.replace(/t$/, 'p')); draw() } });
 
 (async () => {
   /* a student opening the page again sees the last copy at once, while the fresh one loads */
-  try { const m = JSON.parse(store.get('me')); if (token && m?.student && m.posts) D = m } catch { }
+  try { const m = JSON.parse(store.get('me')); if (token && m?.student && m.posts && m.asks) { D = m; bellIn() } } catch { }
   if (!token) boot = 'in';
   draw();
   if (token && window.HUB_API) try { setD(await api('home')); draw(); push.start().catch(() => { }) } catch (x) { if (['login', 'suspended'].includes(x.code)) leave(x.code === 'suspended' ? errT(x) : ''); else if (!D) { $('app').innerHTML = `<main><div class="load"><p>${errT(x)}</p><div class="bt" style="justify-content:center">${B('reload', L('حاول مرة أخرى', 'Try again'), '', 'go')}</div></div></main>` } else toast(errT(x)) }
@@ -221,6 +222,6 @@ A.reload = () => location.reload();
 addEventListener('popstate', () => { if (D?.role === 'student' && U.page !== 'home') { U.page = 'home'; U.open = ''; draw(1) } });
 /* fresh news when the person comes back to the page */
 let last = Date.now();
-const again = () => { if (token && D?.role === 'student' && D.student && !working) { last = Date.now(); api('home').then(d => { if (D) { setD(d); draw() } }).catch(() => { }) } };
+const again = () => { if (token && D && D.role !== 'student' && !working) { last = Date.now(); api('home').then(d => { if (D && D.role === d.role) { D.notices = d.notices; if (d.askN !== undefined) D.askN = d.askN; if ($('bell')) $('bell').innerHTML = bellI() } }).catch(() => { }); return } if (token && D?.role === 'student' && D.student && !working) { last = Date.now(); api('home').then(d => { if (D) { setD(d); draw() } }).catch(() => { }) } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 120000) again() });
 navigator.serviceWorker?.addEventListener('message', again);
