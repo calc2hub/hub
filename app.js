@@ -1,11 +1,16 @@
 /* drawing, buttons, start-up */
 let boot = 'load';
+/* the open item last touched: whatever opens or closes above it, it stays where the eye is */
+let hold = '';
+const holdE = () => hold ? [...document.querySelectorAll('details[data-o]')].find(e => e.dataset.o === hold) : null;
 const draw = top => {
   const h = document.documentElement; h.lang = lang; h.dir = en() ? 'ltr' : 'rtl';
   const id = document.activeElement?.id;
   const b = !window.HUB_API ? shell(empty(L('الخطوة الناقصة: ضع رابط Apps Script في ملف config.js.', 'One step left: put the Apps Script address in config.js.'))) : D ? (D.role === 'student' ? student() : staff()) : boot === 'load' ? sk('boot') : signIn();
+  const h0 = top ? null : holdE(), y0 = h0?.getBoundingClientRect().top;
   const sx = $('gscr')?.scrollLeft, sy = $('side')?.scrollTop; $('app').innerHTML = '<main>' + X(b) + '</main>'; if (sx && $('gscr')) $('gscr').scrollLeft = sx; if (sy && $('side')) $('side').scrollTop = sy;
   if (top) scrollTo(0, 0); else if (id) $(id)?.focus({ preventScroll: true });
+  if (h0) { const h1 = holdE(), d = h1 ? h1.getBoundingClientRect().top - y0 : 0; if (Math.abs(d) > 1) scrollBy({ top: d, behavior: 'instant' }) }
   if ($('gbtn')) google_(); if (TR != null) tourDraw();
 };
 const mergeIn = r => { if (r.student && U.students) U.students = U.students.map(s => s.reg_no === r._key ? r.student : s); Object.keys(r).forEach(k => { if (!['student', '_key'].includes(k)) D[k] = r[k] }) };
@@ -197,6 +202,7 @@ const paper = (html, name) => {
 };
 let working = false;
 document.addEventListener('click', async e => {
+  hold = e.target.closest?.('details[data-o]')?.dataset.o || '';
   const s = e.target.closest('summary'); if (s) { const d = s.parentNode; if (d.dataset.o === 'prog') { U.prog = d.open ? false : true; return } if (d.dataset.o) { e.preventDefault(); if (/^bn_/.test(d.dataset.o) && !d.open) bellRead([d.dataset.o.slice(3)]); U.open = d.open ? '' : d.dataset.o; U.sure = ''; draw() } return }
   const b = e.target.closest('[data-a]'); if (!b) return; e.preventDefault(); if (working && b.dataset.a !== 'tip') return;
   if (!['reqmove', 'mdel', 'sdel', 'gsub', 'gall', 'gtake', 'gappr', 'gret', 'smove', 'aoffx', 'arev', 'amiss', 'arvo', 'aerase'].includes(b.dataset.a)) U.sure = '';

@@ -16,7 +16,7 @@ const tm = i => `<span class="nw">${lt((D.term.slots[i] || '').replace('-', ' - 
 const un = s => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c) };
 const fd = (s, o = { weekday: 'long', day: 'numeric', month: 'long' }) => /^\d{4}-\d\d-\d\d$/.test(s) ? un(s).toLocaleDateString(en() ? 'en-GB' : 'ar-EG-u-nu-latn', o) : esc(s);
 const week = () => /^\d{4}-/.test(D.term.start) ? Math.floor(Math.round((un(D.today) - un(D.term.start)) / 864e5) / 7) + 1 : 0;
-const weekText = () => { const w = week(); return w < 1 ? L('يبدأ الترم ', 'Term starts ') + fd(D.term.start) : w > 17 ? L('انتهى الترم', 'The term is over') : w > 15 ? L('فترة امتحانات الفاينال', 'Final exam period') : L(`الأسبوع ${w} من 15`, `Week ${w} of 15`) };
+const weekText = () => { const w = week(); return w < 1 ? L('يبدأ الترم ', 'Term starts ') + fd(D.term.start) : w > 17 ? L('انتهى الترم', 'The term is over') : w > 15 ? w === 16 ? L('أسبوع الامتحانات الأول (16)', 'First exam week (week 16)') : L('أسبوع الامتحانات الثاني (17)', 'Second exam week (week 17)') : L(`الأسبوع ${w} من 15`, `Week ${w} of 15`) };
 
 const v = (id, z = '') => U.d[id] ?? z;
 const inp = (id, z = '', x = '') => `<input id="${id}" value="${esc(v(id, z))}" ${x}>`;
